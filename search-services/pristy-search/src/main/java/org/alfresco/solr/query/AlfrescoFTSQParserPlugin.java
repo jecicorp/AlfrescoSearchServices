@@ -30,6 +30,7 @@ package org.alfresco.solr.query;
 import org.alfresco.repo.search.impl.parsers.FTSQueryException;
 import org.alfresco.repo.search.impl.parsers.FTSQueryParser.RerankPhase;
 import org.alfresco.service.cmr.search.SearchParameters;
+import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.solr.AlfrescoSolrDataModel;
 import org.alfresco.util.Pair;
 import org.apache.commons.logging.Log;
@@ -149,7 +150,7 @@ public class AlfrescoFTSQParserPlugin extends QParserPlugin
             {
                 throw new SyntaxError(e);
             }
-            catch(FTSQueryException e)
+            catch(FTSQueryException | NamespaceException e)
             {
                 // AFTS parse errors must surface as HTTP 400 (bad request), not 500
                 throw new SyntaxError(e.getMessage(), e);

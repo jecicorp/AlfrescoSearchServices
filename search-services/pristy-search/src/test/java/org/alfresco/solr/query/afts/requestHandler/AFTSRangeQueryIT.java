@@ -31,6 +31,8 @@ import static org.alfresco.model.ContentModel.PROP_CREATOR;
 import static org.alfresco.model.ContentModel.PROP_RATING_SCHEME;
 import static org.alfresco.model.ContentModel.TYPE_CONTENT;
 import static org.alfresco.solr.AlfrescoSolrUtils.addNode;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
@@ -39,6 +41,7 @@ import org.alfresco.solr.client.StringPropertyValue;
 import org.alfresco.solr.dataload.TestDataProvider;
 import org.alfresco.util.Pair;
 import org.apache.solr.SolrTestCaseJ4;
+import org.apache.solr.common.SolrException;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -105,5 +108,15 @@ public class AFTSRangeQueryIT extends AbstractRequestHandlerIT
         assertResponseCardinality("cm:creator:[Lu TO *]", 3);
         assertResponseCardinality("cm:creator:[Luigi2 TO Mario]", 1);
         assertResponseCardinality("cm:creator:[* TO Mario]", 2);
+    }
+
+    @Test
+    public void testUnknownNamespacePrefixIsABadRequest()
+    {
+        SolrException thrown = assertThrows(SolrException.class,
+                () -> h.query(areq(params("rows", "20", "qt", "/afts", "q", "rh:dateEntree:[2020-01-01 TO *]"), null)));
+        assertEquals(SolrException.ErrorCode.BAD_REQUEST.code, thrown.code());
+        assertEquals("org.apache.solr.search.SyntaxError: Namespace prefix rh is not mapped to a namespace URI",
+                thrown.getMessage());
     }
 }
