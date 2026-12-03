@@ -32,6 +32,7 @@ import static org.alfresco.model.ContentModel.PROP_RATING_SCHEME;
 import static org.alfresco.model.ContentModel.TYPE_CONTENT;
 import static org.alfresco.solr.AlfrescoSolrUtils.addNode;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -41,6 +42,8 @@ import org.alfresco.solr.client.StringPropertyValue;
 import org.alfresco.solr.dataload.TestDataProvider;
 import org.alfresco.util.Pair;
 import org.apache.solr.SolrTestCaseJ4;
+import com.codahale.metrics.Meter;
+import com.codahale.metrics.Metric;
 import org.apache.solr.common.SolrException;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -113,10 +116,21 @@ public class AFTSRangeQueryIT extends AbstractRequestHandlerIT
     @Test
     public void testUnknownNamespacePrefixIsABadRequest()
     {
+        long clientErrorsBefore = aftsClientErrors();
+
         SolrException thrown = assertThrows(SolrException.class,
                 () -> h.query(areq(params("rows", "20", "qt", "/afts", "q", "rh:dateEntree:[2020-01-01 TO *]"), null)));
+
         assertEquals(SolrException.ErrorCode.BAD_REQUEST.code, thrown.code());
         assertEquals("org.apache.solr.search.SyntaxError: Namespace prefix rh is not mapped to a namespace URI",
                 thrown.getMessage());
+        assertEquals(clientErrorsBefore, aftsClientErrors());
+    }
+
+    private static long aftsClientErrors()
+    {
+        Metric meter = getCore().getCoreMetricManager().getRegistry().getMetrics().get("QUERY./afts.clientErrors");
+        assertNotNull(meter);
+        return ((Meter) meter).getCount();
     }
 }

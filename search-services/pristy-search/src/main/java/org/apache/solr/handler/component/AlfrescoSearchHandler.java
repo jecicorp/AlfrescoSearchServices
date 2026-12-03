@@ -80,6 +80,7 @@ import org.apache.solr.schema.SchemaField;
 import org.apache.solr.search.DocIterator;
 import org.apache.solr.search.DocList;
 import org.apache.solr.search.SolrReturnFields;
+import org.apache.solr.search.SyntaxError;
 import org.apache.solr.search.facet.FacetModule;
 import org.apache.solr.util.RTimerTree;
 import org.apache.solr.util.SolrPluginUtils;
@@ -312,6 +313,23 @@ public class AlfrescoSearchHandler extends RequestHandlerBase implements
 
 
 
+	private static void prepare(ResponseBuilder rb, List<SearchComponent> components, RTimerTree timer)
+			throws IOException {
+		if (timer == null) {
+			for (SearchComponent c : components) {
+				c.prepare(rb);
+			}
+			return;
+		}
+		RTimerTree subt = timer.sub("prepare");
+		for (SearchComponent c : components) {
+			rb.setTimer(subt.sub(c.getName()));
+			c.prepare(rb);
+			rb.getTimer().stop();
+		}
+		subt.stop();
+	}
+
 	@Override
 	public void handleRequestBody(SolrQueryRequest req, SolrQueryResponse rsp)
 			throws Exception {
@@ -342,21 +360,15 @@ public class AlfrescoSearchHandler extends RequestHandlerBase implements
 																			// it's
 																			// needed
 
-		if (timer == null) {
-			// non-debugging prepare phase
-
-			for (SearchComponent c : components) {
-				c.prepare(rb);
+		try {
+			prepare(rb, components, timer);
+		} catch (SolrException e) {
+			if (!(e.getCause() instanceof SyntaxError)) {
+				throw e;
 			}
-		} else {
-			// debugging prepare phase
-			RTimerTree subt = timer.sub("prepare");
-			for (SearchComponent c : components) {
-				rb.setTimer(subt.sub(c.getName()));
-				c.prepare(rb);
-				rb.getTimer().stop();
-			}
-			subt.stop();
+			log.warn("Query refused: {}", e.getCause().getMessage());
+			rsp.setException(e);
+			return;
 		}
 
 		if (!rb.isDistrib) {
