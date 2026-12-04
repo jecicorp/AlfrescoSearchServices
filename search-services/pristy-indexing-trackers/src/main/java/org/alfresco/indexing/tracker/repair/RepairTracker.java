@@ -149,8 +149,6 @@ public class RepairTracker extends ActivatableTracker
             }
         }
 
-        infoSrv.commit();
-
         LOGGER.info("{}-[CORE {}] Repair cycle done: {} repaired, {} pending",
                 Thread.currentThread().getId(), coreName,
                 report.getRepairedThisCycle(), report.getTotalErrorNodes());

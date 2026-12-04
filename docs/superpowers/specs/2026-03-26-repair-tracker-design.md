@@ -117,10 +117,7 @@ RepairTracker acquires `MetadataTracker.getWriteLock()` before re-indexing to pr
 
 ### Commit strategy
 
-RepairTracker does **not** participate in the CommitTracker cycle. Instead, it issues its own soft-commit (`solrClient.commit(collection, false, false, true)`) after processing each batch. This is safe because:
-- RepairTracker holds the MetadataTracker write lock during its batch
-- Soft-commits only open a new searcher without flushing to disk
-- The CommitTracker's periodic hard-commits will persist the changes
+RepairTracker issues no commit: its writes are committed by the CommitTracker's next cycle.
 
 ### Scheduling
 

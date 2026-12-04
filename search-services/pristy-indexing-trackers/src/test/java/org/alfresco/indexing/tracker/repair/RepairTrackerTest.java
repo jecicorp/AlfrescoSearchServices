@@ -126,6 +126,22 @@ public class RepairTrackerTest
     }
 
     @Test
+    public void doTrack_leavesCommitToCommitTracker() throws Throwable
+    {
+        TenantDbId docRef = new TenantDbId();
+        docRef.dbId = 42L;
+        docRef.tenant = "";
+        when(infoSrv.getDocsWithIndexingError()).thenReturn(List.of(docRef));
+        when(strategy.tryRepair(any(), any())).thenReturn(
+                new RepairResult(42L, true, "UNRESOLVED_MODEL", "Fixed"));
+
+        tracker.doTrack("test-commit");
+
+        verify(infoSrv, never()).commit();
+        verify(infoSrv, never()).commit(anyBoolean());
+    }
+
+    @Test
     public void doTrack_strategyFails_maxRetries_marksAsPermanent() throws Throwable
     {
         tracker = new RepairTracker(props, client, "alfresco", infoSrv,
