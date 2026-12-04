@@ -262,13 +262,32 @@ public class TrackerProperties
     }
 
     /**
+     * Finds the overrides of a core: under its exact name, else under the name an
+     * environment variable binds to (lower case, letters and digits only).
+     */
+    private CoreConfig coreOverride(String coreName)
+    {
+        CoreConfig exact = cores.get(coreName);
+        if (exact != null)
+        {
+            return exact;
+        }
+        CoreConfig relaxed = cores.get(coreName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", ""));
+        if (relaxed != null)
+        {
+            return relaxed;
+        }
+        return new CoreConfig();
+    }
+
+    /**
      * Resolves the effective configuration for a given core by layering its
      * optional per-core overrides on top of the global defaults. The returned
      * object never contains nulls and is safe to read directly.
      */
     public ResolvedCoreConfig resolvedCore(String coreName)
     {
-        CoreConfig o = cores.getOrDefault(coreName, new CoreConfig());
+        CoreConfig o = coreOverride(coreName);
         CronOverride oc = o.getCron();
 
         ResolvedCoreConfig r = new ResolvedCoreConfig();
