@@ -236,7 +236,7 @@
                             <exclude>**/org/alfresco/indexing/server/solrj/SolrJIndexingService.java</exclude>
                             <exclude>**/org/alfresco/indexing/server/solrj/SolrJIndexingServiceTest.java</exclude>
                             <exclude>**/org/alfresco/indexing/server/solrj/SolrJInformationServer.java</exclude>
-                            <exclude>**/org/alfresco/indexing/server/solrj/SolrJInformationServerCascadeTest.java</exclude>
+                            <exclude>**/org/alfresco/indexing/server/solrj/SolrJInformationServerTest.java</exclude>
                             <exclude>**/org/alfresco/indexing/server/solrj/SolrJModelService.java</exclude>
                             <exclude>**/org/alfresco/indexing/server/solrj/SolrJModelServiceTest.java</exclude>
                             <exclude>**/org/alfresco/indexing/server/solrj/SolrJQueryService.java</exclude>
@@ -334,7 +334,7 @@
                             <include>**/org/alfresco/indexing/server/solrj/SolrJIndexingService.java</include>
                             <include>**/org/alfresco/indexing/server/solrj/SolrJIndexingServiceTest.java</include>
                             <include>**/org/alfresco/indexing/server/solrj/SolrJInformationServer.java</include>
-                            <include>**/org/alfresco/indexing/server/solrj/SolrJInformationServerCascadeTest.java</include>
+                            <include>**/org/alfresco/indexing/server/solrj/SolrJInformationServerTest.java</include>
                             <include>**/org/alfresco/indexing/server/solrj/SolrJModelService.java</include>
                             <include>**/org/alfresco/indexing/server/solrj/SolrJModelServiceTest.java</include>
                             <include>**/org/alfresco/indexing/server/solrj/SolrJQueryService.java</include>

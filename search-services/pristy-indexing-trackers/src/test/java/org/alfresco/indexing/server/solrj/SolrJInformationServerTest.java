@@ -29,8 +29,13 @@ import static org.mockito.Mockito.*;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
+import org.alfresco.model.ContentModel;
+import org.alfresco.solr.client.ContentPropertyValue;
+import org.alfresco.solr.client.Node;
 import org.alfresco.solr.client.NodeMetaData;
 import org.alfresco.solr.client.NodeMetaDataParameters;
 import org.alfresco.solr.client.SOLRAPIClient;
@@ -39,11 +44,58 @@ import org.apache.solr.client.solrj.SolrQuery;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
+import org.apache.solr.common.SolrInputDocument;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
-public class SolrJInformationServerCascadeTest
+public class SolrJInformationServerTest
 {
+    @Test
+    public void transformContentFalseIndexesContentAsAlreadyInSync() throws Exception
+    {
+        SolrInputDocument doc = indexContentNode("false");
+
+        assertEquals(SolrDocumentMapper.CONTENT_UPDATED_MARKER,
+                doc.getFieldValue(SolrDocumentMapper.FIELD_LAST_INCOMING_CONTENT_VERSION_ID));
+        assertEquals("Clean", doc.getFieldValue(SolrDocumentMapper.FIELD_FTSSTATUS));
+    }
+
+    @Test
+    public void transformContentTrueLeavesContentToTheContentTracker() throws Exception
+    {
+        SolrInputDocument doc = indexContentNode("true");
+
+        assertEquals("Dirty", doc.getFieldValue(SolrDocumentMapper.FIELD_FTSSTATUS));
+    }
+
+    private static SolrInputDocument indexContentNode(String transformContent) throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        NodeMetaData metadata = new NodeMetaData();
+        metadata.setId(7L);
+        metadata.setTxnId(1L);
+        metadata.setProperties(Map.of(ContentModel.PROP_CONTENT,
+                new ContentPropertyValue(Locale.ENGLISH, 12L, "UTF-8", "application/pdf", 1L)));
+        SOLRAPIClient repositoryClient = mock(SOLRAPIClient.class);
+        when(repositoryClient.getNodesMetaData(any(NodeMetaDataParameters.class)))
+                .thenReturn(Collections.singletonList(metadata));
+
+        Properties props = new Properties();
+        props.setProperty("alfresco.index.transformContent", transformContent);
+        SolrJInformationServer server = new SolrJInformationServer(
+                solrClient, "alfresco", props, null, repositoryClient, null);
+
+        Node node = new Node();
+        node.setId(7L);
+        node.setTxnId(1L);
+        node.setStatus(Node.SolrApiNodeStatus.UPDATED);
+        server.indexNode(node, true);
+
+        ArgumentCaptor<SolrInputDocument> captor = ArgumentCaptor.forClass(SolrInputDocument.class);
+        verify(solrClient).add(eq("alfresco"), captor.capture());
+        return captor.getValue();
+    }
+
     /**
      * The repository's {@code api/solr/metadata} webscript returns an empty node
      * list for a fromNodeId/toNodeId range when {@code maxResults} is absent.
