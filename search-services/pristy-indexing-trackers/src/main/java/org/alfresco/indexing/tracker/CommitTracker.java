@@ -29,6 +29,7 @@ package org.alfresco.indexing.tracker;
 import static java.util.Optional.empty;
 import static java.util.Optional.ofNullable;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -198,7 +199,7 @@ public class CommitTracker extends AbstractTracker
                         txState.getLastTxIdOnServer(),
                         txState.getLastTxCommitTimeOnServer());
 
-                boolean searcherOpened = infoSrv.commit(openSearcherNeeded);
+                boolean searcherOpened = commitBetweenCascades(openSearcherNeeded);
                 lastCommit = currentTime;
                 committed = true;
                 if(searcherOpened)
@@ -221,6 +222,24 @@ public class CommitTracker extends AbstractTracker
         if (committed)
         {
             notifyCommitListeners();
+        }
+    }
+
+    private boolean commitBetweenCascades(boolean openSearcher) throws IOException, InterruptedException
+    {
+        if (cascadeTracker.isEmpty())
+        {
+            return infoSrv.commit(openSearcher);
+        }
+        Semaphore cascadeLock = cascadeTracker.get().getWriteLock();
+        cascadeLock.acquire();
+        try
+        {
+            return infoSrv.commit(openSearcher);
+        }
+        finally
+        {
+            cascadeLock.release();
         }
     }
 

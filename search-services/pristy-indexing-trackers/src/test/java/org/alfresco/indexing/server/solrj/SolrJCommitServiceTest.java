@@ -22,18 +22,26 @@
  */
 package org.alfresco.indexing.server.solrj;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 
 import org.apache.solr.client.solrj.SolrClient;
+import org.apache.solr.client.solrj.SolrRequest;
 import org.apache.solr.client.solrj.SolrServerException;
+import org.apache.solr.common.params.SolrParams;
+import org.apache.solr.common.params.UpdateParams;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
@@ -67,8 +75,7 @@ public class SolrJCommitServiceTest
     {
         commitService.hardCommit();
 
-        // hard commit: waitFlush=true, waitSearcher=false, softCommit=false
-        verify(solrClient).commit(COLLECTION, true, false, false);
+        assertCommitParams("false", "false");
     }
 
     @Test
@@ -76,8 +83,7 @@ public class SolrJCommitServiceTest
     {
         boolean result = commitService.commit(true);
 
-        // openSearcher=true: waitFlush=true, waitSearcher=true, softCommit=false
-        verify(solrClient).commit(COLLECTION, true, true, false);
+        assertCommitParams("true", "true");
         assertTrue(result);
     }
 
@@ -86,9 +92,8 @@ public class SolrJCommitServiceTest
     {
         boolean result = commitService.commit(false);
 
-        // openSearcher=false: waitFlush=true, waitSearcher=false, softCommit=false
-        verify(solrClient).commit(COLLECTION, true, false, false);
-        assertTrue(result);
+        assertCommitParams("false", "false");
+        assertFalse(result);
     }
 
     @Test
@@ -111,7 +116,7 @@ public class SolrJCommitServiceTest
     @Test
     public void hardCommit_shouldWrapSolrServerExceptionInIOException() throws Exception
     {
-        when(solrClient.commit(COLLECTION, true, false, false))
+        when(solrClient.request(any(SolrRequest.class), eq(COLLECTION)))
                 .thenThrow(new SolrServerException("connection refused"));
 
         assertThrows(IOException.class, () -> commitService.hardCommit());
@@ -124,5 +129,17 @@ public class SolrJCommitServiceTest
                 .thenThrow(new SolrServerException("connection refused"));
 
         assertThrows(IOException.class, () -> commitService.rollback());
+    }
+
+    private void assertCommitParams(String openSearcher, String waitSearcher) throws Exception
+    {
+        @SuppressWarnings("rawtypes")
+        ArgumentCaptor<SolrRequest> request = ArgumentCaptor.forClass(SolrRequest.class);
+        verify(solrClient).request(request.capture(), eq(COLLECTION));
+        SolrParams params = request.getValue().getParams();
+        assertEquals("true", params.get(UpdateParams.COMMIT));
+        assertEquals("false", params.get(UpdateParams.SOFT_COMMIT));
+        assertEquals(openSearcher, params.get(UpdateParams.OPEN_SEARCHER));
+        assertEquals(waitSearcher, params.get(UpdateParams.WAIT_SEARCHER));
     }
 }

@@ -27,6 +27,8 @@ import java.io.IOException;
 
 import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrServerException;
+import org.apache.solr.client.solrj.request.AbstractUpdateRequest;
+import org.apache.solr.client.solrj.request.UpdateRequest;
 
 /**
  * Handles commit and rollback operations via SolrJ.
@@ -67,8 +69,7 @@ public class SolrJCommitService
     {
         try
         {
-            // waitFlush=true, waitSearcher=false, softCommit=false
-            solrClient.commit(collection, true, false, false);
+            hardCommitRequest(false).process(solrClient, collection);
         }
         catch (SolrServerException e)
         {
@@ -80,20 +81,26 @@ public class SolrJCommitService
      * Performs a commit with control over whether a new searcher is opened.
      *
      * @param openSearcher if true, a new searcher is opened after the commit
-     * @return true if the commit was performed
+     * @return true if a new searcher was opened
      */
     public boolean commit(boolean openSearcher) throws IOException
     {
         try
         {
-            // softCommit=false, waitFlush=true, waitSearcher=openSearcher
-            solrClient.commit(collection, true, openSearcher, false);
-            return true;
+            hardCommitRequest(openSearcher).process(solrClient, collection);
+            return openSearcher;
         }
         catch (SolrServerException e)
         {
             throw new IOException("Commit failed", e);
         }
+    }
+
+    private static UpdateRequest hardCommitRequest(boolean openSearcher)
+    {
+        UpdateRequest request = new UpdateRequest();
+        request.setAction(AbstractUpdateRequest.ACTION.COMMIT, true, openSearcher, 1, false, false, openSearcher);
+        return request;
     }
 
     /**
