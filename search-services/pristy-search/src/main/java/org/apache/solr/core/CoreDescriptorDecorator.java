@@ -30,8 +30,6 @@ import java.util.List;
 import java.util.Properties;
 
 import org.alfresco.solr.config.ConfigUtil;
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
 
 import com.google.common.collect.ImmutableList;
 
@@ -46,7 +44,6 @@ import com.google.common.collect.ImmutableList;
  */
 public class CoreDescriptorDecorator 
 {
-    private static Log log = LogFactory.getLog(CoreDescriptorDecorator.class); 
     private final Properties properties = new Properties();
     
     private static String SECURE_COMMS_PROPERTY =  "alfresco.secureComms";
@@ -89,15 +86,14 @@ public class CoreDescriptorDecorator
         	coreProperties = SUBSTITUTABLE_PROPERTIES_NONE;
         }
         
-        try
+        for (String prop : coreProperties)
         {
-            coreProperties.forEach(prop ->
-                 properties.put(prop, ConfigUtil.locateProperty(prop,properties.getProperty(prop)))
-            );
-        }
-        catch(Exception e)
-        {
-            log.warn("Unable to locate alfresco host|port|baseUrl|ssl properties", e);
+            String value = ConfigUtil.locateProperty(prop, properties.getProperty(prop));
+            if (value == null)
+            {
+                continue;
+            }
+            properties.put(prop, value);
         }
     }
 
