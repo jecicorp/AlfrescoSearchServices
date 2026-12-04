@@ -470,6 +470,9 @@ the swap.
      -H "X-Alfresco-Search-Secret: $SECRET" \
      -d "coreName=alfresco-rebuild" -d "template=rerank"
    ```
+   The core reads the template's `conf/solrcore.properties`. One created by an older trackers service has none:
+   copy another core's `conf/solrcore.properties` into its `conf/`, minus the `data.dir.*` and `alfresco.stores`
+   lines, then restart Solr.
 2. **Have the trackers index it in parallel.** Add the core to the tracked list and restart
    the trackers service:
    ```yaml

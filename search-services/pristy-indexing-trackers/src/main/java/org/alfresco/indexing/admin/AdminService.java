@@ -757,6 +757,7 @@ public class AdminService
             params.set(CoreAdminParams.NAME, coreName);
             params.set(CoreAdminParams.INSTANCE_DIR, instanceDir);
             params.set("configSet", configSetPath);
+            params.set("properties", configSetPath + "/conf/solrcore.properties");
             // Required properties for Alfresco Solr config
             String dataRoot = solrHome.replace("/solrhome", "/data");
             params.set("property.data.dir.root", dataRoot);

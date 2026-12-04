@@ -27,8 +27,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -49,8 +52,13 @@ import org.alfresco.solr.InformationServerCollectionProvider;
 import org.alfresco.solr.TrackerState;
 import org.alfresco.solr.tracker.IndexHealthReport;
 import org.apache.solr.client.solrj.SolrClient;
+import org.apache.solr.client.solrj.SolrRequest;
+import org.apache.solr.common.params.CoreAdminParams;
+import org.apache.solr.common.params.SolrParams;
+import org.apache.solr.common.util.NamedList;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 public class AdminServiceTest
 {
@@ -131,6 +139,34 @@ public class AdminServiceTest
         assertEquals(Set.of("alfresco"), result.keySet());
         assertTrue(((Map<?, ?>) result.get("alfresco")).containsKey("DB transaction count"));
         assertTrue(((Map<?, ?>) result.get("alfresco")).containsKey("DB acl transaction count"));
+    }
+
+    @Test
+    public void aNewCoreLoadsTheCorePropertiesOfItsTemplate() throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        NamedList<Object> core = new NamedList<>();
+        core.add("instanceDir", "/opt/pristy-search-services/solrhome/alfresco");
+        NamedList<Object> status = new NamedList<>();
+        status.add("alfresco", core);
+        NamedList<Object> response = new NamedList<>();
+        response.add("status", status);
+        when(solrClient.request(any(SolrRequest.class), isNull())).thenReturn(response);
+        AdminService admin = new AdminService(bootstrap, solrClient, mock(BackupService.class));
+
+        Map<String, Object> result = admin.newCore("alfresco-rebuild", null, "rerank");
+
+        assertEquals(result.toString(), "success", result.get("status"));
+        @SuppressWarnings("rawtypes")
+        ArgumentCaptor<SolrRequest> requests = ArgumentCaptor.forClass(SolrRequest.class);
+        verify(solrClient, atLeastOnce()).request(requests.capture(), isNull());
+        SolrParams create = requests.getAllValues().stream()
+                .map(request -> request.getParams())
+                .filter(params -> "CREATE".equals(params.get(CoreAdminParams.ACTION)))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("/opt/pristy-search-services/solrhome/templates/rerank/conf/solrcore.properties",
+                create.get("properties"));
     }
 
     private static IndexHealthReport emptyReport()
