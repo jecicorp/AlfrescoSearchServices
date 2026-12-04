@@ -126,6 +126,19 @@ public class RepairTrackerTest
     }
 
     @Test
+    public void doTrack_contentIndexingDisabled_skipsTransformFailures() throws Throwable
+    {
+        props.setProperty("alfresco.index.transformContent", "false");
+        tracker = new RepairTracker(props, client, "archive", infoSrv,
+                List.of(strategy), contentStrategy, registry, 10);
+
+        tracker.doTrack("test-no-content");
+
+        verify(infoSrv, never()).getDocsWithContentTransformFailure();
+        verify(contentStrategy, never()).tryRepair(any(), any());
+    }
+
+    @Test
     public void doTrack_leavesCommitToCommitTracker() throws Throwable
     {
         TenantDbId docRef = new TenantDbId();

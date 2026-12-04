@@ -152,7 +152,7 @@ says `0/10` for metadata and the yml says `0/5`, and only the yml ever runs.
 | Property | Default | Impact |
 |----------|---------|--------|
 | `alfresco.tracker.cascade-tracking-enabled` | `true` | Enables propagation of path changes to descendants. Disabling speeds up renames/moves of large subtrees but leaves descendant paths stale until a full reindex. |
-| `alfresco.tracker.transform-content` | `true` | Maps to the legacy `alfresco.index.transformContent`. When `false`, the tracker does **not** request text extraction for that core - useful for the `archive` core, where full-text search of trashed documents is rarely needed. |
+| `alfresco.tracker.transform-content` | `true` | Maps to the legacy `alfresco.index.transformContent`. When `false`, the tracker does **not** request text extraction for that core - useful for the `archive` core, where full-text search of trashed documents is rarely needed, and set so by the shipped `application.yml`. |
 | `alfresco.tracker.max-live-searchers` | `2` | Maximum number of concurrent live Solr searchers a tracker keeps open while indexing. |
 | `alfresco.tracker.repair-max-retries` | `3`  | How many times the RepairTracker retries a failing node before marking it permanently failed. |
 | `alfresco.tracker.scheduler-thread-count` | `40` | Quartz threads shared by every tracker job of every core, index-await runs included. A job that finds no free thread waits, so the trackers fall behind. Global (not per-core). |
@@ -340,7 +340,8 @@ alfresco:
 
 The shipped `application.yml` already deprioritises `archive` this way: its
 metadata and ACL trackers run every minute, content every five minutes, cascade
-every two, and its four pools are cut to 4/4/4/2 so the live core keeps the
+every two, its content is not extracted (`transform-content: false`), and its
+four pools are cut to 4/4/4/2 so the live core keeps the
 Repository and Solr capacity. Raise them back if archived content has to be
 searchable promptly.
 

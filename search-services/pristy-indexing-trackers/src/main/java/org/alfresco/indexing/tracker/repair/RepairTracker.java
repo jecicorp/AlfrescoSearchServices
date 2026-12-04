@@ -101,7 +101,7 @@ public class RepairTracker extends ActivatableTracker
 
         List<TenantDbId> flaggedDocs = infoSrv.getDocsWithIndexingError();
         List<TenantDbId> errorNodeDocs = infoSrv.getErrorNodeDocs();
-        List<TenantDbId> transformFailedDocs = infoSrv.getDocsWithContentTransformFailure();
+        List<TenantDbId> transformFailedDocs = transformContent ? infoSrv.getDocsWithContentTransformFailure() : null;
         flaggedDocs = flaggedDocs != null ? flaggedDocs : List.of();
         errorNodeDocs = errorNodeDocs != null ? errorNodeDocs : List.of();
         transformFailedDocs = transformFailedDocs != null ? transformFailedDocs : List.of();

@@ -179,6 +179,7 @@ public class SolrDocumentMapper
     private final boolean cascadeTrackingEnabled;
     private final LocalDictionaryService dictionaryService;
     private final PropertyFieldMapper fieldMapper;
+    private boolean contentIndexingEnabled = true;
 
     /**
      * Creates a mapper with dictionary-aware property field naming.
@@ -209,6 +210,15 @@ public class SolrDocumentMapper
     public SolrDocumentMapper()
     {
         this(false, null);
+    }
+
+    /**
+     * @param contentIndexingEnabled when false, a node with content is marked as already in sync,
+     *                               so the ContentTracker never extracts its text
+     */
+    public void setContentIndexingEnabled(boolean contentIndexingEnabled)
+    {
+        this.contentIndexingEnabled = contentIndexingEnabled;
     }
 
     // =========================================================================
@@ -497,7 +507,7 @@ public class SolrDocumentMapper
         }
 
         // Content versioning: mark nodes with content as needing extraction
-        if (hasContentProperty)
+        if (hasContentProperty && contentIndexingEnabled)
         {
             doc.setField(FIELD_LAST_INCOMING_CONTENT_VERSION_ID, CONTENT_OUTDATED_MARKER);
             doc.setField(FIELD_FTSSTATUS, "Dirty");

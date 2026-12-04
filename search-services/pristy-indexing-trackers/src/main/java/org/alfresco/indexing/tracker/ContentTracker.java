@@ -100,6 +100,11 @@ public class ContentTracker extends ActivatableTracker
     @Override
     protected void doTrack(String iterationId) throws Exception
     {
+        if (!transformContent)
+        {
+            return;
+        }
+
         try
         {
             long startElapsed = System.nanoTime();

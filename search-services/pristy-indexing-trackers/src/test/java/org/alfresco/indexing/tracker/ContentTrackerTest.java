@@ -74,6 +74,19 @@ public class ContentTrackerTest
     }
 
     @Test
+    public void doTrackWithContentIndexingDisabledReadsNothing() throws Exception
+    {
+        Properties disabled = new Properties();
+        disabled.setProperty("alfresco.index.transformContent", "false");
+        ContentTracker tracker = new ContentTracker(disabled, repositoryClient, coreName, srv);
+
+        tracker.doTrack("anIterationId");
+
+        verify(srv, never()).getDocsWithUncleanContent();
+        verify(srv, never()).updateContent(any());
+    }
+
+    @Test
     @Ignore("Superseded by AlfrescoSolrTrackerTest")
 
     public void doTrackWithNoContentDoesNothing() throws Exception

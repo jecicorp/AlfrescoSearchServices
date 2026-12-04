@@ -647,6 +647,28 @@ public class SolrDocumentMapperTest
         assertEquals("Dirty", doc.getFieldValue(FIELD_FTSSTATUS));
     }
 
+    @Test
+    public void testToNodeDocWithContentProperty_contentIndexingDisabled_markedClean()
+    {
+        QName contentProp = QName.createQName("{http://www.alfresco.org/model/content/1.0}content");
+        Map<QName, PropertyValue> properties = new HashMap<>();
+        properties.put(contentProp,
+                new ContentPropertyValue(Locale.ENGLISH, 512L, "UTF-8", "application/pdf", 2L));
+
+        NodeMetaData metadata = new NodeMetaData();
+        metadata.setId(702L);
+        metadata.setTxnId(61L);
+        metadata.setAclId(501L);
+        metadata.setTenantDomain("");
+        metadata.setProperties(properties);
+
+        mapper.setContentIndexingEnabled(false);
+        SolrInputDocument doc = mapper.toNodeDoc(null, metadata);
+
+        assertEquals(CONTENT_UPDATED_MARKER, doc.getFieldValue(FIELD_LAST_INCOMING_CONTENT_VERSION_ID));
+        assertEquals("Clean", doc.getFieldValue(FIELD_FTSSTATUS));
+    }
+
     // =========================================================================
     // SITE and TAG field extraction
     // =========================================================================

@@ -38,6 +38,7 @@ alfresco:
     cascade-tracking-enabled: true
     cores:
       archive:
+        transform-content: false
         cron:
           metadata: "0 0/1 * * * ?"
           acl: "0 0/1 * * * ?"

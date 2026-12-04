@@ -69,6 +69,16 @@ public class TuningDefaultsTest
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    public void thePackagedYmlLeavesTheTrashcanContentUnextracted() throws Exception
+    {
+        Map<String, Object> cores = (Map<String, Object>) trackerSection().get("cores");
+        Map<String, Object> archive = (Map<String, Object>) cores.get("archive");
+
+        assertEquals(Boolean.FALSE, archive.get("transform-content"));
+    }
+
+    @Test
     public void theMetadataPoolDefaultsToWhatTheBenchmarkMeasured()
     {
         TrackerProperties.TuningConfig tuning = new TrackerProperties.TuningConfig();

@@ -138,6 +138,8 @@ public class SolrJInformationServer implements InformationServer
         SolrDocumentMapper documentMapper = new SolrDocumentMapper(
                 Boolean.parseBoolean(props.getProperty("alfresco.cascade.tracker.enabled", "true")),
                 this.localDictionaryService);
+        documentMapper.setContentIndexingEnabled(
+                Boolean.parseBoolean(props.getProperty("alfresco.index.transformContent", "true")));
         this.queryService = new SolrJQueryService(solrClient, collection);
         this.indexingService = new SolrJIndexingService(solrClient, collection, documentMapper, repositoryClient,
                 this.queryService, this.localDictionaryService);
