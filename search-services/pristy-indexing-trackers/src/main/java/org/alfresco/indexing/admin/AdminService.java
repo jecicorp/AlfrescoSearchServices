@@ -918,7 +918,11 @@ public class AdminService
         return newCore(coreName, storeRef, template);
     }
 
-    public Map<String, Object> removeCore(String coreName, String storeRef)
+    /**
+     * Stops the trackers of a core and unloads it from Solr; {@code deleteFiles} also
+     * deletes its index, data and instance directories.
+     */
+    public Map<String, Object> removeCore(String coreName, String storeRef, boolean deleteFiles)
     {
         Map<String, Object> result = new LinkedHashMap<>();
         TrackerRegistry registry = trackerBootstrap.getRegistry();
@@ -938,9 +942,10 @@ public class AdminService
             registry.removeTrackersForCore(coreName);
 
             // Unload core from Solr
-            CoreAdminRequest.unloadCore(coreName, solrClient);
+            CoreAdminRequest.unloadCore(coreName, deleteFiles, deleteFiles, solrClient);
             result.put("status", "success");
             result.put("core", coreName);
+            result.put("filesDeleted", deleteFiles);
         }
         catch (Exception e)
         {

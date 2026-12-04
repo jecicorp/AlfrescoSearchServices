@@ -177,7 +177,7 @@ public class AdminController
     @PostMapping("/new-core")
     public Map<String, Object> newCore(
             @RequestParam("coreName") String coreName,
-            @RequestParam("storeRef") String storeRef,
+            @RequestParam(value = "storeRef", required = false) String storeRef,
             @RequestParam("template") String template)
     {
         return adminService.newCore(coreName, storeRef, template);
@@ -208,8 +208,9 @@ public class AdminController
     @PostMapping("/remove-core")
     public Map<String, Object> removeCore(
             @RequestParam("coreName") String coreName,
-            @RequestParam("storeRef") String storeRef)
+            @RequestParam(value = "storeRef", required = false) String storeRef,
+            @RequestParam(value = "deleteFiles", defaultValue = "false") boolean deleteFiles)
     {
-        return adminService.removeCore(coreName, storeRef);
+        return adminService.removeCore(coreName, storeRef, deleteFiles);
     }
 }

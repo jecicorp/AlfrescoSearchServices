@@ -169,6 +169,32 @@ public class AdminServiceTest
                 create.get("properties"));
     }
 
+    @Test
+    public void removeCoreDeletesTheFilesOnlyWhenAsked() throws Exception
+    {
+        assertEquals("false", unloadParams(false).get(CoreAdminParams.DELETE_INSTANCE_DIR));
+        SolrParams deleting = unloadParams(true);
+        assertEquals("true", deleting.get(CoreAdminParams.DELETE_INDEX));
+        assertEquals("true", deleting.get(CoreAdminParams.DELETE_INSTANCE_DIR));
+    }
+
+    private SolrParams unloadParams(boolean deleteFiles) throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        when(solrClient.request(any(SolrRequest.class), isNull())).thenReturn(new NamedList<>());
+        AdminService admin = new AdminService(bootstrap, solrClient, mock(BackupService.class));
+
+        Map<String, Object> result = admin.removeCore("alfresco-2026-11-30", null, deleteFiles);
+
+        assertEquals(result.toString(), "success", result.get("status"));
+        @SuppressWarnings("rawtypes")
+        ArgumentCaptor<SolrRequest> request = ArgumentCaptor.forClass(SolrRequest.class);
+        verify(solrClient).request(request.capture(), isNull());
+        SolrParams params = request.getValue().getParams();
+        assertEquals("UNLOAD", params.get(CoreAdminParams.ACTION));
+        return params;
+    }
+
     private static IndexHealthReport emptyReport()
     {
         InformationServerCollectionProvider provider = mock(InformationServerCollectionProvider.class);

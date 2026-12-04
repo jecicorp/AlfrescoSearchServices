@@ -462,13 +462,15 @@ Build a fresh index *next to* the live one, then swap them atomically. The live 
 serving complete results the entire time; users see the new index only at the instant of
 the swap.
 
-1. **Create the rebuild core** (its store is auto-selected by name — any name other than
-   `archive` maps to the live workspace store, so no override is needed):
+1. **Create the rebuild core**, named after its creation date (`alfresco-<YYYY-MM-DD>`): its
+   directory keeps that name after the swap, and so tells when the live index was built. Its
+   store is auto-selected by name — any name other than `archive` maps to the live workspace
+   store, so no override is needed:
    ```bash
    SECRET="<your X-Alfresco-Search-Secret>"
    curl -s -X POST "http://<trackers>:8085/api/admin/new-core" \
      -H "X-Alfresco-Search-Secret: $SECRET" \
-     -d "coreName=alfresco-rebuild" -d "template=rerank"
+     -d "coreName=alfresco-2026-11-30" -d "template=rerank"
    ```
    The core reads the template's `conf/solrcore.properties`. One created by an older trackers service has none:
    copy another core's `conf/solrcore.properties` into its `conf/`, minus the `data.dir.*` and `alfresco.stores`
@@ -477,16 +479,16 @@ the swap.
    the trackers service:
    ```yaml
    environment:
-     ALFRESCO_TRACKER_SOLR_COLLECTIONS: "alfresco,archive,alfresco-rebuild"
+     ALFRESCO_TRACKER_SOLR_COLLECTIONS: "alfresco,archive,alfresco-2026-11-30"
    ```
    The rebuild core starts from transaction 1 while `alfresco` stays current. Verify the
-   store binding in the trackers startup log: `[core 'alfresco-rebuild'] store=workspace://SpacesStore`.
+   store binding in the trackers startup log: `[core 'alfresco-2026-11-30'] store=workspace://SpacesStore`.
    To limit the extra load on the repository and transform engine, give the rebuild core
-   slower crons via `ALFRESCO_TRACKER_CORES_ALFRESCOREBUILD_*` overrides during catch-up.
+   slower crons via `ALFRESCO_TRACKER_CORES_ALFRESCO20261130_*` overrides during catch-up.
 3. **Wait until it has caught up.** Compare it to the live core and confirm consistency:
    ```bash
    curl -H "X-Alfresco-Search-Secret: $SECRET" -s "http://<trackers>:8085/api/admin/summary" | python3 -m json.tool
-   curl -H "X-Alfresco-Search-Secret: $SECRET" -s "http://<trackers>:8085/api/admin/report?core=alfresco-rebuild" | python3 -m json.tool
+   curl -H "X-Alfresco-Search-Secret: $SECRET" -s "http://<trackers>:8085/api/admin/report?core=alfresco-2026-11-30" | python3 -m json.tool
    ```
    Proceed only when `TXLag`/`AclTXLag` ≈ 0 **and** the report shows no missing/error docs.
    (Heed the silent-skip behaviour: trust `summary`/`report`, not the HTTP status code.)
@@ -494,18 +496,24 @@ the swap.
    trackers module does not wrap it, but vanilla Solr 9 standalone provides it:
    ```bash
    # briefly stop the trackers so no transaction lands mid-swap, then:
-   curl -s "http://<solr>:8983/solr/admin/cores?action=SWAP&core=alfresco-rebuild&other=alfresco" \
+   curl -s "http://<solr>:8983/solr/admin/cores?action=SWAP&core=alfresco-2026-11-30&other=alfresco" \
      -H "X-Alfresco-Search-Secret: $SECRET"
    ```
    The name `alfresco` now serves the freshly built index. **Restart the trackers**: on
    restart they re-derive the resume point from the new `alfresco` index and continue from
    there — which only works if the trackers read their resume point from the index; see
    [debugging.md](debugging.md#the-trackers-re-index-everything-on-every-restart).
+
+   SWAP exchanges the names, not the directories: `alfresco` now lives in
+   `solrhome/alfresco-2026-11-30`, the old index in `solrhome/alfresco`. Find a core's
+   directory from the `name=` of its `core.properties`, never from its name.
 5. **Clean up.** Remove the rebuild core from `ALFRESCO_TRACKER_SOLR_COLLECTIONS`, then drop
-   the now-stale old index (it is currently named `alfresco-rebuild` after the swap):
+   the now-stale old index (it is currently named `alfresco-2026-11-30` after the swap).
+   `deleteFiles=true` deletes its index and its directory (`solrhome/alfresco`); without it
+   the core is only unloaded and its files stay on disk:
    ```bash
    curl -s -X POST "http://<trackers>:8085/api/admin/remove-core" \
-     -H "X-Alfresco-Search-Secret: $SECRET" -d "coreName=alfresco-rebuild"
+     -H "X-Alfresco-Search-Secret: $SECRET" -d "coreName=alfresco-2026-11-30" -d "deleteFiles=true"
    ```
 
 If the new index turns out to be wrong, you have **not lost anything**: SWAP again to put

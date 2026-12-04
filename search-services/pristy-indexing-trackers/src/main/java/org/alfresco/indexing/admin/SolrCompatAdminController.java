@@ -127,7 +127,7 @@ public class SolrCompatAdminController
             case "UPDATECORE", "UPDATEINDEX" -> adminService.updateCore(coreName);
             case "UPDATESHARED" -> adminService.updateShared();
             case "NEWDEFAULTINDEX", "NEWDEFAULTCORE" -> adminService.newDefaultIndex(coreName, storeRef, template);
-            case "REMOVECORE" -> adminService.removeCore(coreName, storeRef);
+            case "REMOVECORE" -> adminService.removeCore(coreName, storeRef, false);
             default -> throw new IllegalArgumentException("Unknown action: " + upperAction);
         };
     }

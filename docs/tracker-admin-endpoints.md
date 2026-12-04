@@ -561,11 +561,11 @@ it is queued, not synchronous.
 
 | Endpoint | Solr-compat `action` | Params |
 |----------|----------------------|--------|
-| `/api/admin/new-core` | `NEWCORE` / `NEWINDEX` | `coreName`, `storeRef`, `template` |
+| `/api/admin/new-core` | `NEWCORE` / `NEWINDEX` | `coreName`, `storeRef?`, `template` |
 | `/api/admin/new-default-index` | `NEWDEFAULTINDEX` / `NEWDEFAULTCORE` | `coreName`, `storeRef`, `template` |
 | `/api/admin/update-core` | `UPDATECORE` / `UPDATEINDEX` | `coreName` |
 | `/api/admin/update-shared` | `UPDATESHARED` | - |
-| `/api/admin/remove-core` | `REMOVECORE` | `coreName`, `storeRef` |
+| `/api/admin/remove-core` | `REMOVECORE` | `coreName`, `deleteFiles?` |
 | `/api/admin/log4j` | `LOG4J` | `resource?` |
 
 ## Error nodes & RepairTracker
