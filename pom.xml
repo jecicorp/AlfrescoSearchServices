@@ -122,10 +122,16 @@
 
       <dependency.alfresco-data-model.version>18.20</dependency.alfresco-data-model.version>
 
-      <dependency.jackson.version>2.18.8</dependency.jackson.version>
-      <spring-kafka.version>3.3.0</spring-kafka.version>
+      <dependency.jackson.version>2.18.12</dependency.jackson.version>
+      <spring-kafka.version>3.3.16</spring-kafka.version>
+      <dependency.kafka-clients.version>3.9.2</dependency.kafka-clients.version>
+      <dependency.lz4.version>1.11.4</dependency.lz4.version>
+      <dependency.snappy.version>1.1.10.9</dependency.snappy.version>
+      <dependency.log4j.version>2.26.1</dependency.log4j.version>
+      <dependency.org-json.version>20260719</dependency.org-json.version>
+      <dependency.woodstox.version>6.7.0</dependency.woodstox.version>
 
-      <dependency.google.guava.version>33.1.0-jre</dependency.google.guava.version>
+      <dependency.google.guava.version>33.7.2-jre</dependency.google.guava.version>
       <dependency.apache-commons-compress.version>1.26.1</dependency.apache-commons-compress.version>
       <dependency.apache-commons-lang3.version>3.18.0</dependency.apache-commons-lang3.version>
       <dependency.jakarta.xml.bind-api.version>3.0.1</dependency.jakarta.xml.bind-api.version>
@@ -398,6 +404,41 @@
             <groupId>org.apache.james</groupId>
             <artifactId>apache-mime4j-dom</artifactId>
             <version>${dependency.mime4j.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+            <version>${dependency.kafka-clients.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>at.yawk.lz4</groupId>
+            <artifactId>lz4-java</artifactId>
+            <version>${dependency.lz4.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>org.xerial.snappy</groupId>
+            <artifactId>snappy-java</artifactId>
+            <version>${dependency.snappy.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-api</artifactId>
+            <version>${dependency.log4j.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-to-slf4j</artifactId>
+            <version>${dependency.log4j.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>${dependency.org-json.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>com.fasterxml.woodstox</groupId>
+            <artifactId>woodstox-core</artifactId>
+            <version>${dependency.woodstox.version}</version>
          </dependency>
       </dependencies>
    </dependencyManagement>
