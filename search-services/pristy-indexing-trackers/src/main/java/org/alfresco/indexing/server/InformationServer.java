@@ -75,6 +75,12 @@ public interface InformationServer extends InformationServerCollectionProvider
 
     boolean commit(boolean openSearcher) throws IOException;
 
+    /** @return whether the index received a write that no commit has persisted yet */
+    boolean isIndexModified();
+
+    /** @return whether a commit persisted writes without opening a searcher, so they are not visible yet */
+    boolean isSearcherPending();
+
     void indexAclTransaction(AclChangeSet changeSet, boolean overwrite) throws IOException;
 
     void indexTransaction(Transaction info, boolean overwrite) throws IOException;
@@ -92,6 +98,7 @@ public interface InformationServer extends InformationServerCollectionProvider
     /**
      * Writes the tracker state (lastTxIdOnServer, lastTxCommitTimeOnServer) into
      * the index so that the ConsistencyComponent can compute txRemaining.
+     * Values equal to the last ones written are not written again.
      */
     void updateTrackerState(long lastTxIdOnServer, long lastTxCommitTimeOnServer) throws IOException;
 

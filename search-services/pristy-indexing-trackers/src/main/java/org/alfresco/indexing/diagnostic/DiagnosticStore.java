@@ -25,6 +25,7 @@ package org.alfresco.indexing.diagnostic;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import org.alfresco.indexing.server.solrj.SolrDocumentMapper;
 import org.apache.solr.client.solrj.SolrClient;
@@ -46,11 +47,22 @@ public class DiagnosticStore
 
     private final SolrClient solrClient;
     private final ObjectMapper mapper;
+    private final Consumer<String> onWrite;
 
     public DiagnosticStore(SolrClient solrClient, ObjectMapper mapper)
     {
+        this(solrClient, mapper, core -> {
+        });
+    }
+
+    /**
+     * @param onWrite told the name of each core written to, so its tracker commit does not skip the write
+     */
+    public DiagnosticStore(SolrClient solrClient, ObjectMapper mapper, Consumer<String> onWrite)
+    {
         this.solrClient = solrClient;
         this.mapper = mapper;
+        this.onWrite = onWrite;
     }
 
     /**
@@ -61,6 +73,7 @@ public class DiagnosticStore
         String json = mapper.writeValueAsString(diagnostic);
         try
         {
+            onWrite.accept(core);
             solrClient.add(core, SolrDocumentMapper.toDiagnosticDoc(json));
         }
         catch (SolrServerException e)

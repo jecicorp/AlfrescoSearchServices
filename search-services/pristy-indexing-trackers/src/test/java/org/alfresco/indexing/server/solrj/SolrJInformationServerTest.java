@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,8 @@ import org.alfresco.solr.client.NodeMetaDataParameters;
 import org.alfresco.solr.client.SOLRAPIClient;
 import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.SolrRequest;
+import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
@@ -94,6 +97,118 @@ public class SolrJInformationServerTest
         ArgumentCaptor<SolrInputDocument> captor = ArgumentCaptor.forClass(SolrInputDocument.class);
         verify(solrClient).add(eq("alfresco"), captor.capture());
         return captor.getValue();
+    }
+
+    @Test
+    public void anUnchangedTrackerStateIsNotRewritten() throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        SolrJInformationServer server = new SolrJInformationServer(solrClient, "alfresco", new Properties(), null);
+
+        server.updateTrackerState(42L, 1_000L);
+        server.updateTrackerState(42L, 1_000L);
+
+        verify(solrClient, times(1)).add(eq("alfresco"), any(SolrInputDocument.class));
+    }
+
+    @Test
+    public void aChangedTrackerStateIsWritten() throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        SolrJInformationServer server = new SolrJInformationServer(solrClient, "alfresco", new Properties(), null);
+
+        server.updateTrackerState(42L, 1_000L);
+        server.updateTrackerState(43L, 2_000L);
+
+        verify(solrClient, times(2)).add(eq("alfresco"), any(SolrInputDocument.class));
+    }
+
+    @Test
+    public void aRollbackForgetsTheTrackerStateWritten() throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        SolrJInformationServer server = new SolrJInformationServer(solrClient, "alfresco", new Properties(), null);
+
+        server.updateTrackerState(42L, 1_000L);
+        server.rollback();
+        server.updateTrackerState(42L, 1_000L);
+
+        verify(solrClient, times(2)).add(eq("alfresco"), any(SolrInputDocument.class));
+    }
+
+    @Test
+    public void theIndexStartsModifiedAndACommitClearsIt() throws Exception
+    {
+        SolrJInformationServer server = new SolrJInformationServer(mock(SolrClient.class), "alfresco",
+                new Properties(), null);
+        assertTrue(server.isIndexModified());
+
+        server.commit(true);
+
+        assertFalse(server.isIndexModified());
+        assertFalse(server.isSearcherPending());
+    }
+
+    @Test
+    public void aWriteModifiesTheIndex() throws Exception
+    {
+        SolrJInformationServer server = new SolrJInformationServer(mock(SolrClient.class), "alfresco",
+                new Properties(), null);
+        server.commit(true);
+
+        server.deleteByNodeId(7L);
+
+        assertTrue(server.isIndexModified());
+    }
+
+    @Test
+    public void aCommitWithoutSearcherLeavesTheSearcherPendingUntilOneOpens() throws Exception
+    {
+        SolrJInformationServer server = new SolrJInformationServer(mock(SolrClient.class), "alfresco",
+                new Properties(), null);
+
+        server.commit(false);
+        assertTrue(server.isSearcherPending());
+
+        server.commit(true);
+        assertFalse(server.isSearcherPending());
+    }
+
+    @Test
+    public void aCommitOfNothingLeavesNoSearcherPending() throws Exception
+    {
+        SolrJInformationServer server = new SolrJInformationServer(mock(SolrClient.class), "alfresco",
+                new Properties(), null);
+        server.commit(true);
+
+        server.commit(false);
+
+        assertFalse(server.isSearcherPending());
+    }
+
+    @Test
+    public void aFailedCommitKeepsTheIndexModified() throws Exception
+    {
+        SolrClient solrClient = mock(SolrClient.class);
+        when(solrClient.request(any(SolrRequest.class), eq("alfresco")))
+                .thenThrow(new SolrServerException("Solr down"));
+        SolrJInformationServer server = new SolrJInformationServer(solrClient, "alfresco", new Properties(), null);
+
+        assertThrows(IOException.class, () -> server.commit(true));
+
+        assertTrue(server.isIndexModified());
+    }
+
+    @Test
+    public void aWriteMadeOutsideTheIndexingServiceCanBeRecorded() throws Exception
+    {
+        SolrJInformationServer server = new SolrJInformationServer(mock(SolrClient.class), "alfresco",
+                new Properties(), null);
+        server.commit(true);
+
+        server.markIndexModified();
+
+        assertTrue(server.isIndexModified());
     }
 
     /**

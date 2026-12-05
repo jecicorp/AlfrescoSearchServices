@@ -65,6 +65,7 @@ public class CommitTrackerCascadeLockTest
         when(metadataTracker.isEnabled()).thenReturn(true);
         when(aclTracker.isEnabled()).thenReturn(true);
         when(metadataTracker.getTrackerState()).thenReturn(new TrackerState());
+        when(infoSrv.isIndexModified()).thenReturn(true);
     }
 
     @Test

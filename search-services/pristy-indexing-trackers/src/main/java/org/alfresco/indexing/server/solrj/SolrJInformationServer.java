@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.alfresco.httpclient.AuthenticationException;
 import org.alfresco.indexing.diagnostic.ProgressListener;
@@ -89,6 +90,8 @@ public class SolrJInformationServer implements InformationServer
     private final long holeRetention;
 
     private final TrackerStats trackerStats;
+
+    private final AtomicBoolean searcherPending = new AtomicBoolean(false);
 
     /**
      * Registry of all trackers. Set after construction via {@link #setTrackerRegistry(TrackerRegistry)}
@@ -186,6 +189,7 @@ public class SolrJInformationServer implements InformationServer
     @Override
     public void rollback() throws IOException
     {
+        indexingService.forgetTrackerState();
         commitService.rollback();
     }
 
@@ -200,19 +204,79 @@ public class SolrJInformationServer implements InformationServer
     @Override
     public void commit() throws IOException
     {
-        commitService.commit();
+        boolean modified = indexingService.takeIndexModified();
+        try
+        {
+            commitService.commit();
+        }
+        catch (IOException | RuntimeException e)
+        {
+            indexingService.restoreIndexModified(modified);
+            throw e;
+        }
+        searcherPending.set(false);
     }
 
     @Override
     public void hardCommit() throws IOException
     {
-        commitService.hardCommit();
+        boolean modified = indexingService.takeIndexModified();
+        try
+        {
+            commitService.hardCommit();
+        }
+        catch (IOException | RuntimeException e)
+        {
+            indexingService.restoreIndexModified(modified);
+            throw e;
+        }
+        if (modified)
+        {
+            searcherPending.set(true);
+        }
     }
 
     @Override
     public boolean commit(boolean openSearcher) throws IOException
     {
-        return commitService.commit(openSearcher);
+        boolean modified = indexingService.takeIndexModified();
+        boolean searcherOpened;
+        try
+        {
+            searcherOpened = commitService.commit(openSearcher);
+        }
+        catch (IOException | RuntimeException e)
+        {
+            indexingService.restoreIndexModified(modified);
+            throw e;
+        }
+        if (searcherOpened)
+        {
+            searcherPending.set(false);
+        }
+        else if (modified)
+        {
+            searcherPending.set(true);
+        }
+        return searcherOpened;
+    }
+
+    @Override
+    public boolean isIndexModified()
+    {
+        return indexingService.isIndexModified();
+    }
+
+    @Override
+    public boolean isSearcherPending()
+    {
+        return searcherPending.get();
+    }
+
+    /** Records a write made to this core outside the indexing service, so the next tracker commit persists it. */
+    public void markIndexModified()
+    {
+        indexingService.markIndexModified();
     }
 
     @Override

@@ -39,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.LongSupplier;
 
 import org.alfresco.indexing.server.InformationServer;
 import org.alfresco.solr.TrackerState;
@@ -63,6 +64,7 @@ public class CommitTracker extends AbstractTracker
     private Optional<CascadeTracker> cascadeTracker = empty();
     private AtomicInteger rollbackCount = new AtomicInteger(0);
     private final List<CommitListener> commitListeners = new CopyOnWriteArrayList<>();
+    private LongSupplier clock = System::currentTimeMillis;
 
     protected final static Logger LOGGER = LoggerFactory.getLogger(CommitTracker.class);
 
@@ -141,6 +143,12 @@ public class CommitTracker extends AbstractTracker
         return List.copyOf(commitListeners);
     }
 
+    /** Replaces the source of the current time, in milliseconds. */
+    void setClock(LongSupplier clock)
+    {
+        this.clock = clock;
+    }
+
     public void maintenance() throws Exception
     {
         metadataTracker.maintenance();
@@ -150,24 +158,18 @@ public class CommitTracker extends AbstractTracker
     @Override
     protected void doTrack(String iterationId) throws Throwable
     {
-        long currentTime = System.currentTimeMillis();
-        boolean commitNeeded = false;
-        boolean openSearcherNeeded = false;
+        long currentTime = clock.getAsLong();
         boolean hasMaintenance = hasMaintenance();
+        boolean commitDue = (currentTime - lastCommit) > commitInterval;
+        boolean openSearcherNeeded = (currentTime - lastSearcherOpened) > newSearcherInterval;
+        boolean rollbackRequested = metadataTracker.getRollback() || aclTracker.getRollback();
 
-        if((currentTime - lastCommit) > commitInterval || hasMaintenance)
-        {
-            commitNeeded = true;
-        }
-
+        boolean commitNeeded = hasMaintenance
+                || (commitDue && (rollbackRequested || infoSrv.isIndexModified()))
+                || (openSearcherNeeded && infoSrv.isSearcherPending());
         if(!commitNeeded)
         {
             return;
-        }
-
-        if((currentTime - lastSearcherOpened) > newSearcherInterval)
-        {
-           openSearcherNeeded = true;
         }
 
         boolean committed = false;

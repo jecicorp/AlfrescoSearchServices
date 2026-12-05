@@ -37,6 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,18 @@ public class DiagnosticStoreTest
         verify(solrClient, never()).commit(anyString(), anyBoolean(), anyBoolean());
         verify(solrClient, never()).commit(anyString(), anyBoolean(), anyBoolean(), anyBoolean());
         verify(solrClient, never()).add(anyString(), any(SolrInputDocument.class), anyInt());
+    }
+
+    @Test
+    public void savingTellsWhichCoreWasWritten() throws Exception
+    {
+        List<String> written = new ArrayList<>();
+        DiagnosticStore recording = new DiagnosticStore(solrClient, JsonMapper.builder().findAndAddModules().build(),
+                written::add);
+
+        recording.save("archive", stored());
+
+        assertEquals(List.of("archive"), written);
     }
 
     @Test

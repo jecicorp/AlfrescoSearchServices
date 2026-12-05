@@ -80,6 +80,14 @@ tracker wakes up*; it does not by itself guarantee a commit (see commit settings
 > the small values above are set explicitly by the trackers' configuration and
 > are what govern the e2e "wait for indexing" behaviour.
 
+The CommitTracker commits only when the core received a write since the last commit, or when a
+commit made without a searcher is still to be made visible; maintenance and rollback always run.
+An idle core therefore opens no searcher. Each reopen autowarms the caches, about 22 ms per GB of
+index (alfresco core: 0 ms at 17 MB, 22 ms at 937 MB, 102 ms at 4.73 GB), so roughly 1 s at 50 GB.
+On a large index, space the reopens with `ALFRESCO_TRACKER_CORES_<CORE>_NEW_SEARCHER_INTERVAL`
+(`<CORE>` is the core name without dashes), or lower `solr.filterCache.autowarmCount` in the
+core's `solrcore.properties`.
+
 ### JVM memory
 
 The image sets `JAVA_OPTS=-XX:MaxRAMPercentage=75`, and the entrypoint passes it to the

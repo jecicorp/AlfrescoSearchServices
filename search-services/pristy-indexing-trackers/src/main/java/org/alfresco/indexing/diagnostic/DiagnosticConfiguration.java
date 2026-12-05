@@ -33,6 +33,7 @@ import org.alfresco.indexing.admin.AdminService;
 import org.alfresco.indexing.config.RepairReportEndpoint;
 import org.alfresco.indexing.config.TrackerBootstrap;
 import org.alfresco.indexing.config.TrackerProperties;
+import org.alfresco.indexing.server.solrj.SolrJInformationServer;
 import org.alfresco.indexing.tracker.TrackerRegistry;
 import org.apache.solr.client.solrj.SolrClient;
 import org.springframework.context.annotation.Bean;
@@ -54,9 +55,19 @@ public class DiagnosticConfiguration
     }
 
     @Bean
-    DiagnosticStore diagnosticStore(SolrClient solrClient, ObjectMapper objectMapper)
+    DiagnosticStore diagnosticStore(SolrClient solrClient, ObjectMapper objectMapper, TrackerBootstrap bootstrap)
     {
-        return new DiagnosticStore(solrClient, objectMapper);
+        return new DiagnosticStore(solrClient, objectMapper, core -> markIndexModified(bootstrap, core));
+    }
+
+    static void markIndexModified(TrackerBootstrap bootstrap, String core)
+    {
+        SolrJInformationServer server = bootstrap.getInformationServers().get(core);
+        if (server == null)
+        {
+            return;
+        }
+        server.markIndexModified();
     }
 
     @Bean(destroyMethod = "shutdown")

@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 
 import org.alfresco.repo.dictionary.DictionaryComponent;
@@ -101,6 +102,8 @@ public class SolrJIndexingService
     private TrackerStats trackerStats;
     private boolean recordUnindexedNodes = true;
     private ContentLanguageDetector contentLanguageDetector;
+    private final AtomicBoolean indexModified = new AtomicBoolean(true);
+    private volatile TrackerStateValues lastTrackerState;
 
     public SolrJIndexingService(SolrClient solrClient, String collection)
     {
@@ -156,6 +159,43 @@ public class SolrJIndexingService
     public void setContentLanguageDetector(ContentLanguageDetector contentLanguageDetector)
     {
         this.contentLanguageDetector = contentLanguageDetector;
+    }
+
+    /** @return whether a write reached the index since the last call to {@link #takeIndexModified()} */
+    public boolean isIndexModified()
+    {
+        return indexModified.get();
+    }
+
+    /**
+     * Lowers the modified flag ahead of a commit.
+     *
+     * @return whether it was raised, to be given back to {@link #restoreIndexModified(boolean)} if the commit fails
+     */
+    public boolean takeIndexModified()
+    {
+        return indexModified.getAndSet(false);
+    }
+
+    /** Raises the modified flag again when {@code modified} is true. */
+    public void restoreIndexModified(boolean modified)
+    {
+        if (modified)
+        {
+            indexModified.set(true);
+        }
+    }
+
+    /** Raises the modified flag, for a write made to this core outside this service. */
+    public void markIndexModified()
+    {
+        indexModified.set(true);
+    }
+
+    /** Forgets the last tracker state written, so the next one is written whatever its values. */
+    public void forgetTrackerState()
+    {
+        lastTrackerState = null;
     }
 
     // =========================================================================
@@ -394,6 +434,7 @@ public class SolrJIndexingService
         }
         try
         {
+            indexModified.set(true);
             solrClient.deleteById(collection, ids);
         }
         catch (Exception e)
@@ -1095,8 +1136,14 @@ public class SolrJIndexingService
      */
     public void updateTrackerState(long lastTxIdOnServer, long lastTxCommitTimeOnServer) throws IOException
     {
+        TrackerStateValues values = new TrackerStateValues(lastTxIdOnServer, lastTxCommitTimeOnServer);
+        if (values.equals(lastTrackerState))
+        {
+            return;
+        }
         SolrInputDocument doc = documentMapper.toTrackerStateDoc(lastTxIdOnServer, lastTxCommitTimeOnServer);
         addDocument(doc);
+        lastTrackerState = values;
     }
 
     /**
@@ -1157,6 +1204,7 @@ public class SolrJIndexingService
     {
         try
         {
+            indexModified.set(true);
             solrClient.add(collection, doc);
         }
         catch (SolrServerException e)
@@ -1169,6 +1217,7 @@ public class SolrJIndexingService
     {
         try
         {
+            indexModified.set(true);
             solrClient.add(collection, docs);
         }
         catch (SolrServerException e)
@@ -1181,11 +1230,16 @@ public class SolrJIndexingService
     {
         try
         {
+            indexModified.set(true);
             solrClient.deleteByQuery(collection, query);
         }
         catch (SolrServerException e)
         {
             throw new IOException("Failed to delete by query '" + query + "' from Solr collection '" + collection + "'", e);
         }
+    }
+
+    private record TrackerStateValues(long lastTxIdOnServer, long lastTxCommitTimeOnServer)
+    {
     }
 }
