@@ -25,7 +25,7 @@ package org.alfresco.indexing.audit;
 import org.junit.Test;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
-import org.springframework.kafka.core.ConsumerFactory;
+import org.apache.kafka.clients.admin.Admin;
 import org.springframework.kafka.listener.MessageListenerContainer;
 
 import java.util.List;
@@ -41,8 +41,8 @@ public class AuditHealthBeanTest
     {
         KafkaListenerEndpointRegistry registry = mock(KafkaListenerEndpointRegistry.class);
         when(registry.getListenerContainers()).thenReturn(containers);
-        ConsumerFactory<String, AuditEventMessage> factory = mock(ConsumerFactory.class);
-        return new AuditKafkaConfig().auditHealthIndicator(registry, factory, "audit", "group", 1000L);
+        Admin admin = mock(Admin.class);
+        return new AuditKafkaConfig().auditHealthIndicator(registry, admin, "audit", "group", 1000L);
     }
 
     @Test

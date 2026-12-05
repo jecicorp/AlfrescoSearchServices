@@ -22,23 +22,33 @@
  */
 package org.alfresco.indexing.audit;
 
-import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.DescribeTopicsResult;
+import org.apache.kafka.clients.admin.ListConsumerGroupOffsetsResult;
+import org.apache.kafka.clients.admin.ListOffsetsResult;
+import org.apache.kafka.clients.admin.ListOffsetsResult.ListOffsetsResultInfo;
+import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.common.PartitionInfo;
+import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.TopicPartitionInfo;
+import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
+import org.apache.kafka.common.internals.KafkaFutureImpl;
 import org.junit.Before;
 import org.junit.Test;
-import org.springframework.kafka.core.ConsumerFactory;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
+import java.util.function.Predicate;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 public class AuditConsumerLagTest
@@ -47,44 +57,61 @@ public class AuditConsumerLagTest
     private static final String GROUP = "audit-indexer";
     private static final TopicPartition P0 = new TopicPartition(TOPIC, 0);
     private static final TopicPartition P1 = new TopicPartition(TOPIC, 1);
-    private static final Set<TopicPartition> BOTH = Set.of(P0, P1);
 
-    private ConsumerFactory<String, AuditEventMessage> factory;
-    private Consumer<String, AuditEventMessage> consumer;
+    private Admin admin;
 
     @Before
-    @SuppressWarnings("unchecked")
     public void setUp()
     {
-        factory = mock(ConsumerFactory.class);
-        consumer = mock(Consumer.class);
-        when(factory.createConsumer(GROUP, "-lag")).thenReturn(consumer);
+        admin = mock(Admin.class);
     }
 
-    private void twoPartitions()
+    private void topic(int partitions)
     {
-        when(consumer.partitionsFor(TOPIC, AuditConsumerLag.TIMEOUT)).thenReturn(List.of(
-                new PartitionInfo(TOPIC, 0, null, null, null),
-                new PartitionInfo(TOPIC, 1, null, null, null)));
+        List<TopicPartitionInfo> infos = new java.util.ArrayList<>();
+        for (int i = 0; i < partitions; i++)
+        {
+            infos.add(new TopicPartitionInfo(i, null, List.of(), List.of()));
+        }
+        topicFuture(KafkaFuture.completedFuture(Map.of(TOPIC, new TopicDescription(TOPIC, false, infos))));
+    }
+
+    private void topicFuture(KafkaFuture<Map<String, TopicDescription>> future)
+    {
+        DescribeTopicsResult result = mock(DescribeTopicsResult.class);
+        when(result.allTopicNames()).thenReturn(future);
+        when(admin.describeTopics(anyCollection())).thenReturn(result);
     }
 
     private void offsets(Map<TopicPartition, Long> ends, Map<TopicPartition, Long> beginnings,
             Map<TopicPartition, OffsetAndMetadata> committed)
     {
-        when(consumer.endOffsets(BOTH, AuditConsumerLag.TIMEOUT)).thenReturn(ends);
-        when(consumer.beginningOffsets(BOTH, AuditConsumerLag.TIMEOUT)).thenReturn(beginnings);
-        when(consumer.committed(BOTH, AuditConsumerLag.TIMEOUT)).thenReturn(committed);
+        listOffsets(spec -> spec instanceof OffsetSpec.LatestSpec, ends);
+        listOffsets(spec -> spec instanceof OffsetSpec.EarliestSpec, beginnings);
+        ListConsumerGroupOffsetsResult groupOffsets = mock(ListConsumerGroupOffsetsResult.class);
+        when(groupOffsets.partitionsToOffsetAndMetadata()).thenReturn(KafkaFuture.completedFuture(committed));
+        when(admin.listConsumerGroupOffsets(GROUP)).thenReturn(groupOffsets);
+    }
+
+    private void listOffsets(Predicate<OffsetSpec> kind, Map<TopicPartition, Long> values)
+    {
+        Map<TopicPartition, ListOffsetsResultInfo> infos = new java.util.HashMap<>();
+        values.forEach((partition, offset) -> infos.put(partition, new ListOffsetsResultInfo(offset, -1L, Optional.empty())));
+        ListOffsetsResult result = mock(ListOffsetsResult.class);
+        when(result.all()).thenReturn(KafkaFuture.completedFuture(infos));
+        when(admin.listOffsets(argThat(request -> request != null && !request.isEmpty()
+                && request.values().stream().allMatch(kind)))).thenReturn(result);
     }
 
     private long lag()
     {
-        return new AuditConsumerLag(factory, TOPIC, GROUP).get();
+        return new AuditConsumerLag(admin, TOPIC, GROUP).get();
     }
 
     @Test
     public void sumsTheLagOfEveryPartition()
     {
-        twoPartitions();
+        topic(2);
         offsets(Map.of(P0, 100L, P1, 50L), Map.of(P0, 0L, P1, 0L),
                 Map.of(P0, new OffsetAndMetadata(90L), P1, new OffsetAndMetadata(20L)));
 
@@ -94,11 +121,9 @@ public class AuditConsumerLagTest
     @Test
     public void countsAnUncommittedPartitionFromItsBeginningOffset()
     {
-        twoPartitions();
-        Map<TopicPartition, OffsetAndMetadata> committed = new HashMap<>();
-        committed.put(P0, new OffsetAndMetadata(90L));
-        committed.put(P1, null);
-        offsets(Map.of(P0, 100L, P1, 50L), Map.of(P0, 0L, P1, 30L), committed);
+        topic(2);
+        offsets(Map.of(P0, 100L, P1, 50L), Map.of(P0, 0L, P1, 30L),
+                Map.of(P0, new OffsetAndMetadata(90L)));
 
         assertEquals(30L, lag());
     }
@@ -106,7 +131,7 @@ public class AuditConsumerLagTest
     @Test
     public void clampsAPartitionWhoseCommittedOffsetExceedsItsEnd()
     {
-        twoPartitions();
+        topic(2);
         offsets(Map.of(P0, 10L, P1, 50L), Map.of(P0, 0L, P1, 0L),
                 Map.of(P0, new OffsetAndMetadata(90L), P1, new OffsetAndMetadata(20L)));
 
@@ -116,56 +141,36 @@ public class AuditConsumerLagTest
     @Test(expected = IllegalStateException.class)
     public void raisesWhenAPartitionHasNoEndOffset()
     {
-        twoPartitions();
+        topic(2);
         offsets(Map.of(P1, 50L), Map.of(P0, 0L, P1, 0L),
                 Map.of(P0, new OffsetAndMetadata(90L), P1, new OffsetAndMetadata(20L)));
 
         lag();
     }
 
-    @Test(expected = IllegalStateException.class)
-    public void raisesWhenTheBrokerDoesNotKnowTheTopic()
+    @Test
+    public void namesTheCauseWhenTheBrokerDoesNotKnowTheTopic()
     {
-        when(consumer.partitionsFor(TOPIC, AuditConsumerLag.TIMEOUT)).thenReturn(null);
+        KafkaFutureImpl<Map<String, TopicDescription>> failed = new KafkaFutureImpl<>();
+        failed.completeExceptionally(new UnknownTopicOrPartitionException("unknown topic audit"));
+        topicFuture(failed);
 
         try
         {
             lag();
+            fail("an unknown topic must not report a lag");
         }
-        finally
+        catch (IllegalStateException e)
         {
-            verify(consumer).close();
+            assertTrue(e.getMessage(), e.getMessage().startsWith("UnknownTopicOrPartitionException"));
         }
     }
 
     @Test(expected = IllegalStateException.class)
     public void raisesWhenTheTopicHasNoPartition()
     {
-        when(consumer.partitionsFor(TOPIC, AuditConsumerLag.TIMEOUT)).thenReturn(List.of());
-
-        try
-        {
-            lag();
-        }
-        finally
-        {
-            verify(consumer).close();
-        }
-    }
-
-    @Test
-    public void onlyIssuesMetadataAndOffsetRequestsThenClosesTheConsumer()
-    {
-        twoPartitions();
-        offsets(Map.of(P0, 1L, P1, 1L), Map.of(P0, 0L, P1, 0L), Map.of());
+        topic(0);
 
         lag();
-
-        verify(consumer).partitionsFor(TOPIC, AuditConsumerLag.TIMEOUT);
-        verify(consumer).endOffsets(BOTH, AuditConsumerLag.TIMEOUT);
-        verify(consumer).beginningOffsets(BOTH, AuditConsumerLag.TIMEOUT);
-        verify(consumer).committed(BOTH, AuditConsumerLag.TIMEOUT);
-        verify(consumer).close();
-        verifyNoMoreInteractions(consumer);
     }
 }

@@ -23,6 +23,8 @@
 package org.alfresco.indexing.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -81,16 +83,22 @@ public class AuditKafkaConfig
         return factory;
     }
 
+    @Bean(destroyMethod = "close")
+    Admin auditAdmin(@Value("${alfresco.tracker.audit.bootstrap-servers}") String bootstrapServers)
+    {
+        return Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers));
+    }
+
     @Bean
     AuditHealthIndicator auditHealthIndicator(KafkaListenerEndpointRegistry registry,
-            ConsumerFactory<String, AuditEventMessage> auditConsumerFactory,
+            Admin auditAdmin,
             @Value("${alfresco.tracker.audit.topic}") String topic,
             @Value("${alfresco.tracker.audit.group-id}") String groupId,
             @Value("${alfresco.tracker.audit.lag-threshold:10000}") long threshold)
     {
         return new AuditHealthIndicator(
                 () -> registry.getListenerContainers().stream().anyMatch(MessageListenerContainer::isRunning),
-                new AuditConsumerLag(auditConsumerFactory, topic, groupId),
+                new AuditConsumerLag(auditAdmin, topic, groupId),
                 threshold);
     }
 

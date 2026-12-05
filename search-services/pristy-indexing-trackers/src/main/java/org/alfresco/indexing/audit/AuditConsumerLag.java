@@ -22,40 +22,46 @@
  */
 package org.alfresco.indexing.audit;
 
-import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.ListOffsetsResult.ListOffsetsResultInfo;
+import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.common.PartitionInfo;
+import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
-import org.springframework.kafka.core.ConsumerFactory;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
  * The audit consumer group's committed lag: how many events the topic holds that the
- * group has not committed yet.
+ * group has not committed yet. Reads the offsets through a long lived {@link Admin}
+ * client, so a health probe opens no connection of its own.
  */
 public class AuditConsumerLag implements Supplier<Long>
 {
     static final Duration TIMEOUT = Duration.ofSeconds(5);
 
-    private final ConsumerFactory<String, AuditEventMessage> consumerFactory;
+    private final Admin admin;
     private final String topic;
     private final String groupId;
 
     /**
-     * @param consumerFactory the factory opening a short lived consumer to read the offsets
-     * @param topic           the audit topic
-     * @param groupId         the consumer group whose committed offsets are read
+     * @param admin   the Kafka admin client reading the offsets
+     * @param topic   the audit topic
+     * @param groupId the consumer group whose committed offsets are read
      */
-    public AuditConsumerLag(ConsumerFactory<String, AuditEventMessage> consumerFactory,
-            String topic, String groupId)
+    public AuditConsumerLag(Admin admin, String topic, String groupId)
     {
-        this.consumerFactory = consumerFactory;
+        this.admin = admin;
         this.topic = topic;
         this.groupId = groupId;
     }
@@ -64,35 +70,63 @@ public class AuditConsumerLag implements Supplier<Long>
     @Override
     public Long get()
     {
-        try (Consumer<String, AuditEventMessage> consumer = consumerFactory.createConsumer(groupId, "-lag"))
+        TopicDescription description = await(admin.describeTopics(List.of(topic)).allTopicNames()).get(topic);
+        if (description == null || description.partitions().isEmpty())
         {
-            List<PartitionInfo> partitions = consumer.partitionsFor(topic, TIMEOUT);
-            if (partitions == null || partitions.isEmpty())
+            throw new IllegalStateException("topic " + topic + " has no partition");
+        }
+
+        Set<TopicPartition> partitions = description.partitions().stream()
+                .map(partition -> new TopicPartition(topic, partition.partition()))
+                .collect(Collectors.toSet());
+
+        Map<TopicPartition, ListOffsetsResultInfo> ends = offsets(partitions, OffsetSpec.latest());
+        Map<TopicPartition, ListOffsetsResultInfo> beginnings = offsets(partitions, OffsetSpec.earliest());
+        Map<TopicPartition, OffsetAndMetadata> committed =
+                await(admin.listConsumerGroupOffsets(groupId).partitionsToOffsetAndMetadata());
+
+        long lag = 0;
+        for (TopicPartition partition : partitions)
+        {
+            ListOffsetsResultInfo end = ends.get(partition);
+            if (end == null)
             {
-                throw new IllegalStateException("topic " + topic + " has no partition");
+                throw new IllegalStateException("no end offset for " + partition);
             }
+            OffsetAndMetadata offset = committed.get(partition);
+            ListOffsetsResultInfo beginning = beginnings.get(partition);
+            long from = offset != null ? offset.offset() : beginning != null ? beginning.offset() : 0L;
+            lag += Math.max(0L, end.offset() - from);
+        }
+        return lag;
+    }
 
-            Set<TopicPartition> assigned = partitions.stream()
-                    .map(partition -> new TopicPartition(partition.topic(), partition.partition()))
-                    .collect(Collectors.toSet());
+    private Map<TopicPartition, ListOffsetsResultInfo> offsets(Set<TopicPartition> partitions, OffsetSpec spec)
+    {
+        Map<TopicPartition, OffsetSpec> request = partitions.stream()
+                .collect(Collectors.toMap(Function.identity(), partition -> spec));
+        return await(admin.listOffsets(request).all());
+    }
 
-            Map<TopicPartition, Long> ends = consumer.endOffsets(assigned, TIMEOUT);
-            Map<TopicPartition, Long> beginnings = consumer.beginningOffsets(assigned, TIMEOUT);
-            Map<TopicPartition, OffsetAndMetadata> committed = consumer.committed(assigned, TIMEOUT);
-
-            long lag = 0;
-            for (TopicPartition partition : assigned)
-            {
-                Long end = ends.get(partition);
-                if (end == null)
-                {
-                    throw new IllegalStateException("no end offset for " + partition);
-                }
-                OffsetAndMetadata offset = committed.get(partition);
-                long from = offset != null ? offset.offset() : beginnings.getOrDefault(partition, 0L);
-                lag += Math.max(0L, end - from);
-            }
-            return lag;
+    private static <T> T await(KafkaFuture<T> future)
+    {
+        try
+        {
+            return future.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while reading the audit offsets", e);
+        }
+        catch (ExecutionException e)
+        {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            throw new IllegalStateException(cause.getClass().getSimpleName() + ": " + cause.getMessage(), cause);
+        }
+        catch (TimeoutException e)
+        {
+            throw new IllegalStateException("no answer from Kafka within " + TIMEOUT.toSeconds() + " s", e);
         }
     }
 }
