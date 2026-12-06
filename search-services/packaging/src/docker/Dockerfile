@@ -1,7 +1,6 @@
 # Pristy Search Services ${project.version} Docker Image
 
-# More infos about this image: https://github.com/Alfresco/alfresco-docker-base-java
-FROM alfresco/alfresco-base-java:jre21-rockylinux9@sha256:d6c7fdc0307bb4b4b14eebc4dfc0ea5f05418382e9628ee5c714748ca3052e75
+FROM almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
 LABEL org.opencontainers.image.title="Pristy Search Services"
 LABEL org.opencontainers.image.description="Solr 9 search engine for Pristy ECM - community fork of Alfresco Search Services"
 LABEL org.opencontainers.image.vendor="Jeci SARL"
@@ -11,6 +10,7 @@ LABEL org.opencontainers.image.source="https://gitlab.com/pristy-oss/pristy-sear
 ENV DIST_DIR=/opt/pristy-search-services
 ENV SOLR_ZIP=${project.build.finalName}.zip
 ENV LANG=C.UTF-8
+ENV JAVA_HOME=/etc/alternatives/jre
 
 # Get values from ENV VARS or use default values if ENV VARS are not specified
 ENV SOLR_DATA_DIR_ROOT=$DIST_DIR/data
@@ -34,9 +34,10 @@ RUN set -x \
         -u "${USERID}" \
         -o \
         "${USERNAME}" \
-   && yum install -y unzip \
-   && yum install -y lsof ca-certificates procps-ng \
-   && yum clean all \
+   && dnf -y update --security \
+   && dnf -y install java-21-openjdk-headless unzip lsof ca-certificates procps-ng \
+   && dnf clean all \
+   && rm -rf /var/cache/dnf \
    && unzip "$SOLR_ZIP" -d /opt/ && rm "$SOLR_ZIP" \
    && mkdir -p $DIST_DIR/data \
    && mkdir -p $SOLR_BACKUP_DIR \
