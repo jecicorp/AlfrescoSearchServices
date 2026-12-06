@@ -212,62 +212,6 @@ $ docker build -t searchservices:develop .
 *Search Services* Docker image is configured with **Mutual Authentication TLS (SSL)** by default.
 
 
-**Building Docker Image from Windows**
-
-When building Search Services or Insight Engine Docker Images from **Windows**, some steps need to be added to default building process.
-
-*Clone the repository preserving Linux line endings*
-
-```
-$ git clone git@git.alfresco.com:search_discovery/insightengine.git --config core.autocrlf=input
-```
-
-Alternatively you can use global settings before cloning the repository
-
-```
-$ git config --global core.autocrlf input
-
-$ git config --list
-core.autocrlf=input
-
-$ git clone https://git.alfresco.com/search_discovery/insightengine.git
-```
-
-*Build the Maven project*
-
-```
-$ mvn clean package -DskipTests
-```
-
-*Modify default Dockerfile*
-
-```
-$ cd insight-engine/packaging/target/docker-resources/
-```
-
-Replace the last lines (from `EXPOSE` to `CMD`) of `Dockerfile` file in this folder with the following ones:
-
-```
-EXPOSE 8983
-
-RUN chown -R solr:solr $DIST_DIR
-RUN chmod +x $DIST_DIR/solr/bin/*
-RUN set -x \
-   && yum install -y dos2unix \
-   && yum clean all
-RUN dos2unix $DIST_DIR/solr.in.sh
-
-USER ${USERNAME}
-CMD $DIST_DIR/solr/bin/search_config_setup.sh "$DIST_DIR/solr/bin/solr start -f"
-```
-
-And build the Docker Image.
-
-```
-$ docker build -t insightengine:develop .
-```
-
-
 **Configuration**
 
 The "-e" argument can be used to pass an environment variable:
@@ -289,10 +233,6 @@ The following environment variables are supported:
 | SOLR_OPTS | "-Dparam=value ..." | Options to pass when starting the Java process. |
 | SOLR_HEAP | Memory amount (e.g. 2g) | The Java heap assigned to Solr. |
 | SOLR_JAVA_MEM | "-Xms... -Xmx..." | The exact memory settings for Solr. Note that SOLR_HEAP takes precedence over this. |
-| MAX_SOLR_RAM_PERCENTAGE | Integer | The percentage of available memory to assign to Solr. Note that SOLR_HEAP and SOLR_JAVA_MEM take precedence over this. |
-| SEARCH_LOG_LEVEL | ERROR, WARN, INFO, DEBUG or TRACE | The root logger level. |
-| ENABLE_SPELLCHECK | true or false | Whether spellchecking is enabled or not. |
-| DISABLE_CASCADE_TRACKING | true or false | Whether cascade tracking is enabled or not. Disabling cascade tracking will improve performance, but result in some feature loss (e.g. path queries). |
 | SOLR_SSL_... | --- | These variables are also used to configure SSL. See below. |
 | ALFRESCO_SECURE_COMMS | secret or https             | This property instructs Solr if it should enable Shared Secret authentication or mTLS authentication with HTTPS. See below. |
 
@@ -397,22 +337,6 @@ This Docker Image is available at Alfresco Docker Hub:
 To use the public image instead of the local one (`searchservices:develop`) just use `jeci/pristy-search-services:1.0.0` tags.
 
 
-## Docker Master-Slave setup
-### Enable Search Slave Replica config
-
-To enable slave node specify environment value `REPLICATION_TYPE=slave`, by default Master config is enabled and slave is disabled. 
-
-During deployment time whenever Search Services or Insight Engine image starts, it will execute the script [search_config_setup.sh](/packaging/src/docker) which will configure the slave config setup based on the value specified in the script.
-
-To run the docker image:
-
-```bash
-$ docker run -p 8984:8983 -e REPLICATION_TYPE=slave -e ALFRESCO_SECURE_COMMS=secret -e SOLR_CREATE_ALFRESCO_DEFAULTS=alfresco,archive -e JAVA_TOOL_OPTIONS="-Dalfresco.secureComms.secret=my_super_secret_secret" searchservices:develop
-```
-Solr-slave End point: [http://localhost:8984/solr](http://localhost:8984/solr)
-
-To generate your own Docker-compose file please follow [e2e-test](../e2e-test/README.md)
-
 ### Use Alfresco Search Services Docker Image with Docker Compose
 
 Sample configuration in a Docker Compose file using **Shared Secret Authentication** to communicate with Alfresco Repository.
@@ -487,38 +411,6 @@ SOLR Web Console will be available at:
 [https://localhost:8983/solr](https://localhost:8983/solr)
 
 
-
-**Samples for development use only**
-
-docker-compose files can be used to start up Search Services with Alfresco and Share. There are two docker-composes files available. Depending on the version you want to start either change to 5.x or 6.x. E.g.
-
-```bash
-cd packaging/target/docker-resources/6.x
-docker compose up
-```
-
-##Docker Master-Slave setup
-We have seperate docker compose file for slave. To setup Master slave setup
-
-`docker compose -f docker-compose.yml -f ./master-slave/docker-compose.slave.yml up`
-
-The slave running behind the nginx load balancer under 8084, so we can spin up multiple slaves with the same port. To deploy multiple slaves
-
-`docker compose -f docker-compose.yml -f ./master-slave/docker-compose.slave.yml up --scale search_slave=2`
-
-This will start up Alfresco, Postgres, Share and SearchServices. You can access the applications using the following URLs:
-
- * Alfresco: http://localhost:8081/alfresco
- * Share: http://localhost:8082/share
- * Solr: http://localhost:8083/solr
- * Solr-slave: http://localhost:8084/solr
-
-Note: Once deployed and all services up and running, goto <http://localhost:8081/alfresco/s/enterprise/admin/admin-searchservice?m=admin-console.success>. Scroll down and click save button.
-This is the bug which currently working on [SEARCH-2085](https://issues.alfresco.com/jira/browse/SEARCH-2085)
-
-If you start version 5.x instead you can also access the API Explorer:
-
- * API Explorer: http://localhost:8084/api-explorer
 
 ### License
 

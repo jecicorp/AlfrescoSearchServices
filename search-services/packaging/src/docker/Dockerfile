@@ -1,5 +1,32 @@
 # Pristy Search Services ${project.version} Docker Image
 
+FROM almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047 AS unpack
+
+ARG DIST_DIR=/opt/pristy-search-services
+ARG SOLR_ZIP=${project.build.finalName}.zip
+
+COPY "$SOLR_ZIP" /tmp/
+
+RUN dnf -y --setopt=install_weak_deps=False --nodocs install unzip \
+   && unzip -q "/tmp/$SOLR_ZIP" -d /opt/ \
+   && mkdir -p $DIST_DIR/data $DIST_DIR/solr-defaults $DIST_DIR/keystore \
+   && mv $DIST_DIR/solrhome/alfrescoModels $DIST_DIR/data/ \
+   && cp $DIST_DIR/solrhome/solr.xml $DIST_DIR/solr-defaults/solr.xml \
+   && cp -r $DIST_DIR/solrhome/templates $DIST_DIR/solr-defaults/templates \
+   && mv $DIST_DIR/licenses /licenses \
+   && echo '#Docker Setup' >> $DIST_DIR/solr.in.sh \
+   && echo "SOLR_OPTS=\"\$SOLR_OPTS -Dsolr.data.dir.root=\$SOLR_DATA_DIR_ROOT -Dsolr.solr.model.dir=\$SOLR_SOLR_MODEL_DIR -Dsolr.allowPaths=\$DIST_DIR/solrhome,\$SOLR_BACKUP_DIR\"" >> $DIST_DIR/solr.in.sh \
+   && echo '# Solr 9 ships ICU analysis (used by the Alfresco schema) in the analysis-extras module, not on the default classpath' >> $DIST_DIR/solr.in.sh \
+   && echo 'SOLR_MODULES=analysis-extras' >> $DIST_DIR/solr.in.sh \
+   && echo '# Solr 9 binds to 127.0.0.1 by default; bind to all interfaces so the container is reachable' >> $DIST_DIR/solr.in.sh \
+   && echo 'SOLR_JETTY_HOST=0.0.0.0' >> $DIST_DIR/solr.in.sh \
+   && echo '# Solr 9 enables the Java SecurityManager by default; the Alfresco plugins need unrestricted file/network access' >> $DIST_DIR/solr.in.sh \
+   && echo 'SOLR_SECURITY_MANAGER_ENABLED=false' >> $DIST_DIR/solr.in.sh \
+   && echo 'SOLR_MODE="${SOLR_MODE:-user-managed}"' >> $DIST_DIR/solr.in.sh
+
+COPY --chmod=0755 solr-init-core.sh solr-healthcheck.sh $DIST_DIR/
+
+
 FROM almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
 LABEL org.opencontainers.image.title="Pristy Search Services"
 LABEL org.opencontainers.image.description="Solr 9 search engine for Pristy ECM - community fork of Alfresco Search Services"
@@ -8,7 +35,6 @@ LABEL org.opencontainers.image.licenses="LGPL-3.0-or-later"
 LABEL org.opencontainers.image.source="https://gitlab.com/pristy-oss/pristy-search-services"
 
 ENV DIST_DIR=/opt/pristy-search-services
-ENV SOLR_ZIP=${project.build.finalName}.zip
 ENV LANG=C.UTF-8
 ENV JAVA_HOME=/etc/alternatives/jre
 
@@ -24,67 +50,39 @@ ENV SOLR_BACKUP_DIR=/backup/solr
 ARG USERNAME=solr
 ARG USERID=33007
 
-COPY "$SOLR_ZIP" .
-
 RUN set -x \
    && useradd \
-        -c "Alfresco ${USERNAME}" \
+        -c "Solr" \
         -M \
         -s "/bin/bash" \
         -u "${USERID}" \
-        -o \
         "${USERNAME}" \
    && dnf -y update --security \
-   && dnf -y install java-21-openjdk-headless unzip lsof ca-certificates procps-ng \
+   && dnf -y --setopt=install_weak_deps=False --nodocs install java-21-openjdk-headless lsof ca-certificates procps-ng \
    && dnf clean all \
    && rm -rf /var/cache/dnf \
-   && unzip "$SOLR_ZIP" -d /opt/ && rm "$SOLR_ZIP" \
-   && mkdir -p $DIST_DIR/data \
    && mkdir -p $SOLR_BACKUP_DIR \
-   && mv $DIST_DIR/solrhome/alfrescoModels $DIST_DIR/data/ \
-   && mkdir -p $DIST_DIR/solr-defaults \
-   && cp $DIST_DIR/solrhome/solr.xml $DIST_DIR/solr-defaults/solr.xml \
-   && cp -r $DIST_DIR/solrhome/templates $DIST_DIR/solr-defaults/templates \
-   && chown -R ${USERNAME}:${USERNAME} $DIST_DIR $SOLR_BACKUP_DIR \
-   && echo '#Docker Setup' >> $DIST_DIR/solr.in.sh \
-   && echo "SOLR_OPTS=\"\$SOLR_OPTS -Dsolr.data.dir.root=\$SOLR_DATA_DIR_ROOT -Dsolr.solr.model.dir=\$SOLR_SOLR_MODEL_DIR -Dsolr.allowPaths=\$DIST_DIR/solrhome,\$SOLR_BACKUP_DIR\"" >> $DIST_DIR/solr.in.sh \
-   && echo '# Solr 9 ships ICU analysis (used by the Alfresco schema) in the analysis-extras module, not on the default classpath' >> $DIST_DIR/solr.in.sh \
-   && echo 'SOLR_MODULES=analysis-extras' >> $DIST_DIR/solr.in.sh \
-   && echo '# Solr 9 binds to 127.0.0.1 by default; bind to all interfaces so the container is reachable' >> $DIST_DIR/solr.in.sh \
-   && echo 'SOLR_JETTY_HOST=0.0.0.0' >> $DIST_DIR/solr.in.sh \
-   && echo '# Solr 9 enables the Java SecurityManager by default; the Alfresco plugins need unrestricted file/network access' >> $DIST_DIR/solr.in.sh \
-   && echo 'SOLR_SECURITY_MANAGER_ENABLED=false' >> $DIST_DIR/solr.in.sh \
-   && echo 'SOLR_MODE="${SOLR_MODE:-user-managed}"' >> $DIST_DIR/solr.in.sh
+   && chown ${USERNAME}:${USERNAME} $SOLR_BACKUP_DIR
 
-COPY search_config_setup.sh $DIST_DIR/solr/bin/
-RUN chmod +x $DIST_DIR/solr/bin/search_config_setup.sh
-
-COPY solr-init-core.sh $DIST_DIR/
-RUN chmod +x $DIST_DIR/solr-init-core.sh
-
-COPY solr-healthcheck.sh $DIST_DIR/
-RUN chmod +x $DIST_DIR/solr-healthcheck.sh
-
-# Add the licenses to a root directory.
-RUN mv $DIST_DIR/licenses /licenses
+COPY --from=unpack /licenses /licenses
+COPY --from=unpack --chown=${USERID}:${USERID} $DIST_DIR $DIST_DIR
 
 WORKDIR $DIST_DIR
 
 VOLUME $DIST_DIR/data
 VOLUME $DIST_DIR/solrhome
-# Backup target — mount a DEDICATED volume (separate physical disk) here so
+# Backup target - mount a DEDICATED volume (separate physical disk) here so
 # index backups survive a lost or saturated data volume.
 VOLUME $SOLR_BACKUP_DIR
 # TLS / mTLS (secureComms=https). Solr's launcher reads these natively.
-# Keystores are NOT baked into the image — mount them at runtime into this dir
+# Keystores are NOT baked into the image - mount them at runtime into this dir
 # (bind mount in dev/compose, orchestrator secret in prod) and set at runtime:
 #   SOLR_SSL_KEY_STORE=/opt/pristy-search-services/keystore/solr.p12
 #   SOLR_SSL_KEY_STORE_PASSWORD=..., SOLR_SSL_KEY_STORE_TYPE=PKCS12
 #   SOLR_SSL_TRUST_STORE=/opt/pristy-search-services/keystore/truststore.p12
 #   SOLR_SSL_TRUST_STORE_PASSWORD=..., SOLR_SSL_TRUST_STORE_TYPE=PKCS12
 #   SOLR_SSL_NEED_CLIENT_AUTH=true
-RUN mkdir -p /opt/pristy-search-services/keystore
-VOLUME ["/opt/pristy-search-services/keystore"]
+VOLUME $DIST_DIR/keystore
 # Only the non-secret store TYPE is defaulted here; paths/passwords come at runtime.
 ENV SOLR_SSL_KEY_STORE_TYPE=PKCS12 \
     SOLR_SSL_TRUST_STORE_TYPE=PKCS12
@@ -98,4 +96,4 @@ USER ${USERNAME}
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD $DIST_DIR/solr-healthcheck.sh
 
-CMD $DIST_DIR/solr/bin/search_config_setup.sh "$DIST_DIR/solr/bin/solr start -f"
+CMD ["/opt/pristy-search-services/solr-init-core.sh"]

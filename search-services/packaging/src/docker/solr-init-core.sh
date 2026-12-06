@@ -100,6 +100,14 @@ EOF
 done
 unset IFS
 
+if [ -n "${SOLR_BACKUP_DIR}" ]; then
+    for BACKUP_CORE in ${SOLR_BACKUP_CORES:-alfresco archive}; do
+        if ! mkdir -p "${SOLR_BACKUP_DIR}/${BACKUP_CORE}" 2>/dev/null; then
+            echo "WARN: could not create backup directory ${SOLR_BACKUP_DIR}/${BACKUP_CORE}; backups of core '${BACKUP_CORE}' will fail until it exists and is writable" >&2
+        fi
+    done
+fi
+
 # Log SSL state
 if [ -n "${SOLR_SSL_KEY_STORE}" ]; then
     echo "TLS enabled: keystore=${SOLR_SSL_KEY_STORE} needClientAuth=${SOLR_SSL_NEED_CLIENT_AUTH:-false}"
