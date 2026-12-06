@@ -8,6 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers are plain, without a `v` prefix, matching the Git tags.
 
 
+## [1.5.1] - 2026-12-06
+
+### Features
+
+- *(admin)* Delete core files on remove-core
+
+### Bug Fixes
+
+- *(query)* Answer 400 on unknown prefix
+- *(search)* Log refused AFTS queries in one line
+- *(repair)* Leave commits to the CommitTracker
+- *(trackers)* Honour transform-content per core
+- *(deps)* Bump kafka, jackson, guava and lz4
+- *(commit)* Stop overlapping searchers on a core
+- *(search)* Skip core properties not found
+- *(admin)* Give new cores their template properties
+- *(trackers)* Bind dashed core overrides
+- *(commit)* Stop committing an idle core
+- *(audit)* Read the consumer lag via Admin
+
+### Testing
+
+- *(trackers)* Cover transform-content wiring
+- *(admin)* Cover remove-core and new-core params
+
+
 ## [1.5.0] - 2026-11-25
 
 ### Breaking Changes
