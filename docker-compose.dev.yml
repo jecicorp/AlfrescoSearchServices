@@ -84,6 +84,10 @@ services:
       context: search-services/packaging/target/docker-resources
       dockerfile: Dockerfile
     mem_limit: 2g
+    ulimits:
+      nofile:
+        soft: 65000
+        hard: 65000
     entrypoint: ["/opt/pristy-search-services/solr-init-core.sh"]
     environment:
       SOLR_ALFRESCO_HOST: alfresco

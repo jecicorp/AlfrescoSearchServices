@@ -17,5 +17,9 @@ environment:
   #(solr-init-core.sh) reads this to rewrite solrcore.properties; without it the
   #template default (https) stands and Solr rejects every unauthenticated call.
   ALFRESCO_SECURE_COMMS: "${ALFRESCO_SECURE_COMMS}"
+ulimits:
+  nofile:
+    soft: 65000
+    hard: 65000
 ports:
   - ${EXTERNAL_PORT}:8983 #Browser port
