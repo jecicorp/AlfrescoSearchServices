@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers are plain, without a `v` prefix, matching the Git tags.
 
 
+## [1.5.2] - 2026-12-07
+
+### Bug Fixes
+
+- *(docker)* Base the Solr image on AlmaLinux 9, with OpenJDK 21.0.13.1
+  (Java4Shell, CVE-2026-114938)
+- *(docker)* Drop the emSign root blocking: the AlmaLinux 9 trust store no
+  longer holds emSign ECC Root CA - G3
+- *(docker)* Run the trackers image on AlmaLinux 9, with OpenJDK 21.0.13.1
+- *(docker)* Raise the Solr open files limit in the dev and e2e stacks
+- *(docker)* Create the per-core backup directories at start
+  (`SOLR_BACKUP_CORES`, default `alfresco archive`)
+
+### Refactor
+
+- *(docker)* Slim the Solr image build (651 MB instead of 939 MB). The default
+  command is now `solr-init-core.sh`, and `search_config_setup.sh` is removed
+
+
 ## [1.5.1] - 2026-12-06
 
 ### Features
